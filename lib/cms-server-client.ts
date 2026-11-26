@@ -30,7 +30,12 @@ export async function fetchCms(pathname: string, options: RequestInit = {}) {
   }
   const deadline = AbortSignal.timeout(30_000);
   const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
-  return fetch(url, { ...options, signal, cache: "no-store", redirect: "error" });
+  const response = await fetch(url, { ...options, signal, cache: "no-store", redirect: "manual" });
+  if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
+    void response.body?.cancel().catch(() => {});
+    throw new Error("CMS redirects are not allowed.");
+  }
+  return response;
 }
 
 export async function readCmsResponse<T>(response: Response) {

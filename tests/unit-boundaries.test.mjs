@@ -49,7 +49,7 @@ test("server client reports malformed upstream JSON without leaking its body", a
 test("CMS outbound requests preserve exactly one configured credential", async () => {
   process.env.CMS_API_TOKEN = "test-secret";
   globalThis.fetch = async (_url, options) => {
-    assert.equal(options.redirect, "error");
+    assert.equal(options.redirect, "manual");
     assert.ok(options.signal instanceof AbortSignal);
     assert.equal(options.headers.get("authorization"), null);
     assert.equal(options.headers.get("x-cms-session"), "fixture-session");
@@ -57,6 +57,17 @@ test("CMS outbound requests preserve exactly one configured credential", async (
   };
   const result = await cmsServerRequest("/v1/auth/me", { session: "fixture-session", headers: { Authorization: "Bearer other" } });
   assert.deepEqual(result, { verified: true });
+});
+
+test("CMS outbound redirects stop before another request", async () => {
+  process.env.CMS_API_TOKEN = "test-secret";
+  let requests = 0;
+  globalThis.fetch = async () => {
+    requests += 1;
+    return Response.redirect("https://other.example.test/contact", 302);
+  };
+  await assert.rejects(cmsServerRequest("/v1"), /redirects are not allowed/);
+  assert.equal(requests, 1);
 });
 
 test("bounded JSON admission handles streaming input, types, and declared length", async () => {

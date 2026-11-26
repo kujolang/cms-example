@@ -45,7 +45,7 @@ Start the backend, frontend, and Studio together. This command is idempotent: if
 npm run local:start
 ```
 
-Stop all three local surfaces:
+Stop the local backend, frontend, and Studio started by this checkout:
 
 ```bash
 npm run local:stop

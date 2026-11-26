@@ -19,7 +19,9 @@ cleanup() {
     rm -rf "${TEST_DIR}"
   fi
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 if [[ ! -x "${KUJO_BIN}" ]]; then
   echo "Kujo runtime not found. Set KUJO_BIN to the kujo executable." >&2
@@ -50,13 +52,13 @@ export CMS_STUDIO_ALLOW_DEMO_USERS=true
   CMS_MEDIA_INBOX_DIR="${TEST_DIR}/media/inbox" \
   CMS_MEDIA_STORE_DIR="${TEST_DIR}/media/store" \
   CMS_ENV=development \
-  "${KUJO_BIN}" run --interpreter backend/runtime/main.kujo
+  exec "${KUJO_BIN}" run --interpreter backend/runtime/main.kujo
 ) >"${TEST_DIR}/cms.log" 2>&1 &
 CMS_PID=$!
 
 ready=false
 for _ in {1..80}; do
-  if curl --fail --silent --show-error "${CMS_BASE_URL}/health" >/dev/null 2>&1; then
+  if curl --fail --silent --show-error --max-time 1 "${CMS_BASE_URL}/health" >/dev/null 2>&1; then
     ready=true
     break
   fi

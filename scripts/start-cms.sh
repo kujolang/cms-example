@@ -48,4 +48,4 @@ CMS_PLUGIN_RUNTIME_ALLOW_PRIVATE=true \
 CMS_PLUGIN_HOOK_URL_ALLOWLIST=127.0.0.1 \
 CMS_PLUGIN_HOOK_URL_DENYLIST= \
 CMS_ENV=development \
-"${KUJO_BIN}" run --interpreter backend/runtime/main.kujo
+exec "${KUJO_BIN}" run --interpreter backend/runtime/main.kujo

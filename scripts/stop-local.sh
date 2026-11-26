@@ -3,33 +3,40 @@ set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-stop_listener() {
+stop_owned_process() {
   local label="$1"
-  local port="$2"
-  local pids=()
+  local path="$2"
+  local pid="" expected="" actual="" state=""
+  if [[ ! -f "${path}" ]]; then
+    printf '%s has no process recorded by this checkout.\n' "${label}"
+    return 0
+  fi
+  if ! read -r pid expected < "${path}" || [[ ! "${pid}" =~ ^[1-9][0-9]{0,8}$ || "${pid}" == 1 || -z "${expected}" ]]; then
+    printf '%s has no valid ownership record.\n' "${label}" >&2
+    return 1
+  fi
 
-  while IFS= read -r pid; do
-    [[ -n "${pid}" ]] && pids+=("${pid}")
-  done < <(lsof -tiTCP:"${port}" -sTCP:LISTEN 2>/dev/null || true)
-
-  if (( ${#pids[@]} == 0 )); then
-    printf '%s is not running on port %s.\n' "${label}" "${port}"
+  actual="$(TZ=UTC LC_ALL=C ps -p "${pid}" -o lstart= | awk '{$1=$1; print}' || true)"
+  if [[ "${actual}" != "${expected}" ]]; then
+    printf '%s is no longer running under the recorded process ID.\n' "${label}"
+    rm -- "${path}"
     return 0
   fi
 
-  kill -TERM "${pids[@]}"
+  kill -TERM "${pid}"
   for _attempt in {1..20}; do
-    if ! lsof -tiTCP:"${port}" -sTCP:LISTEN >/dev/null 2>&1; then
-      printf '%s stopped (port %s).\n' "${label}" "${port}"
+    state="$(ps -p "${pid}" -o stat= | awk '{$1=$1; print}' || true)"
+    if [[ -z "${state}" || "${state}" == Z* ]]; then
+      printf '%s stopped (PID %s).\n' "${label}" "${pid}"
+      rm -- "${path}"
       return 0
     fi
     sleep 0.25
   done
 
-  printf '%s did not stop cleanly; listener remains on port %s.\n' "${label}" "${port}" >&2
+  printf '%s did not stop cleanly (PID %s).\n' "${label}" "${pid}" >&2
   return 1
 }
 
-stop_listener "Frontend and Studio" 3000
-stop_listener "Backend" 4200
-rm -f "${PROJECT_DIR}/.data/cms-frontend.pid" "${PROJECT_DIR}/.data/cms-backend.pid"
+stop_owned_process "Frontend and Studio" "${PROJECT_DIR}/.data/cms-frontend.pid"
+stop_owned_process "Backend" "${PROJECT_DIR}/.data/cms-backend.pid"

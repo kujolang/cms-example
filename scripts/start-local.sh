@@ -28,6 +28,16 @@ wait_for_url() {
   return 1
 }
 
+record_owner() {
+  local pid="$1"
+  local path="$2"
+  local started
+  started="$(TZ=UTC LC_ALL=C ps -p "${pid}" -o lstart= | awk '{$1=$1; print}')"
+  if [[ -z "${started}" ]]; then return 1; fi
+  printf '%s %s\n' "${pid}" "${started}" > "${path}"
+}
+
+umask 077
 mkdir -p "${DATA_DIR}"
 
 backend_pid="$(listener_pid 4200 || true)"
@@ -45,7 +55,7 @@ else
   : > "${BACKEND_LOG}"
   nohup env KUJO_BIN="${kujo_bin}" bash "${PROJECT_DIR}/scripts/start-cms.sh" \
     </dev/null >>"${BACKEND_LOG}" 2>&1 &
-  printf '%s\n' "$!" > "${DATA_DIR}/cms-backend.pid"
+  record_owner "$!" "${DATA_DIR}/cms-backend.pid"
   printf 'Starting backend (launcher PID %s). Log: %s\n' "$!" "${BACKEND_LOG}"
 fi
 
@@ -57,9 +67,9 @@ if [[ -n "${frontend_pid}" ]]; then
   printf 'Frontend and Studio already running on port 3000 (PID %s).\n' "${frontend_pid}"
 else
   : > "${FRONTEND_LOG}"
-  nohup bash "${PROJECT_DIR}/scripts/run-app.sh" dev \
+  nohup env PORT=3000 bash "${PROJECT_DIR}/scripts/run-app.sh" dev \
     </dev/null >>"${FRONTEND_LOG}" 2>&1 &
-  printf '%s\n' "$!" > "${DATA_DIR}/cms-frontend.pid"
+  record_owner "$!" "${DATA_DIR}/cms-frontend.pid"
   printf 'Starting frontend and Studio (launcher PID %s). Log: %s\n' "$!" "${FRONTEND_LOG}"
 fi
 

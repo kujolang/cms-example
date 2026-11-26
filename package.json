@@ -3,7 +3,7 @@
   "version": "1.2.0",
   "private": true,
   "engines": {
-    "node": ">=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1"
+    "node": ">=22.23.5 <23 || >=24.22.3 <25 || >=26.13.1"
   },
   "scripts": {
     "local:start": "bash scripts/start-local.sh",
@@ -16,8 +16,9 @@
     "build": "bash scripts/run-app.sh build",
     "start": "bash scripts/run-app.sh start",
     "test": "bash scripts/test.sh",
-    "check": "npm run test:dependency-security && npm run lint && npm test && npm audit --audit-level=low",
+    "check": "npm run test:dependency-security && npm run lint && npm run typecheck && npm test && npm audit --audit-level=low",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
+    "typecheck": "tsc --noEmit --incremental false",
     "db:generate": "drizzle-kit generate",
     "test:dependency-security": "node --test tests/dependency-security.test.mjs"
   },
@@ -25,11 +26,12 @@
     "@tabler/icons-react": "^3.46.0",
     "drizzle-orm": "0.45.2",
     "fflate": "^0.8.3",
-    "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react": "19.2.9",
+    "react-dom": "19.2.9"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "1.63.1",
+    "@cloudflare/vite-plugin": "1.66.0",
+    "@cloudflare/workers-types": "5.20261023.1",
     "@eslint/js": "9.39.4",
     "@next/eslint-plugin-next": "16.4.0",
     "@openai/sites-vite-plugin": "0.1.0",
@@ -39,27 +41,30 @@
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "6.0.2",
     "@vitejs/plugin-rsc": "0.5.35",
+    "braces": "file:vendor/braces",
     "drizzle-kit": "0.31.11",
     "eslint": "9.39.4",
     "eslint-plugin-jsx-a11y": "6.10.2",
     "eslint-plugin-react": "7.37.5",
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "16.4.0",
-    "react-server-dom-webpack": "19.2.8",
+    "react-server-dom-webpack": "19.2.9",
     "tailwindcss": "4.2.1",
     "tsx": "^4.20.5",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.59.3",
-    "vinext": "1.0.0-beta.11",
+    "typescript-eslint": "8.74.0",
+    "vinext": "1.0.0",
     "vite": "8.3.5",
-    "wrangler": "4.149.0",
-    "braces": "file:vendor/braces"
+    "wrangler": "4.154.0"
   },
   "overrides": {
     "@esbuild-kit/core-utils": {
       "esbuild": "0.25.12"
     },
-    "braces": "$braces"
+    "braces": "$braces",
+    "satori": {
+      "fflate": "0.7.5"
+    }
   },
   "type": "module"
 }

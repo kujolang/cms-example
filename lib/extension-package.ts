@@ -89,6 +89,7 @@ export async function inspectExtensionPackage(file: File) {
     const fileType = creator === 3 ? view.getUint32(cursor + 38, true) >>> 28 : 0;
     const localOffset = view.getUint32(cursor + 42, true);
     const end = cursor + 46 + nameLength + extraLength + commentLength;
+    if ((flags & 1) !== 0) throw new Error("Encrypted ZIP packages are not supported.");
     if (end > eocd || view.getUint16(cursor + 34, true) !== 0 ||
         (flags & ~0x080e) !== 0 || ![0, 8].includes(method) || ![0, 4, 8].includes(fileType)) {
       throw new Error("The ZIP contains an unsupported entry.");

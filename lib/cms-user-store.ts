@@ -76,9 +76,12 @@ export async function getCmsUser(id: number) {
 export async function findCmsUserByEmail(email: string) {
   const normalized = email.trim().toLowerCase();
   if (!normalized || normalized.length > 254) return null;
-  const query = new URLSearchParams({ email: normalized, limit: "1" });
-  const { items } = await cmsServerRequest<{ items: CmsUserRecord[] }>(`/v1/users?${query}`);
-  return items.find((user) => user.email.toLowerCase() === normalized) ?? null;
+  // CMS 1.2.1 compares raw query values. Common addresses are safe to send
+  // literally; keep the established exact-match list lookup for other spellings.
+  const users = /^[a-z0-9._+@-]+$/.test(normalized)
+    ? (await cmsServerRequest<{ items: CmsUserRecord[] }>(`/v1/users?limit=1&email=${normalized}`)).items
+    : await listCmsUsers();
+  return users.find((user) => user.email.toLowerCase() === normalized) ?? null;
 }
 
 export function createCmsUser(input: CmsUserInput) {

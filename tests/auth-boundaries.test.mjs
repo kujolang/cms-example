@@ -17,8 +17,13 @@ const record = {
 
 before(() => {
   globalThis.fetch = async (input) => {
-    const path = new URL(input).pathname;
-    if (path === "/v1/users") return Response.json({ ok: true, data: { items: [record] } });
+    const url = new URL(input);
+    const path = url.pathname;
+    if (path === "/v1/users") {
+      assert.equal(url.searchParams.get("email"), record.email);
+      assert.equal(url.searchParams.get("limit"), "1");
+      return Response.json({ ok: true, data: { items: [record] } });
+    }
     if (path === "/v1/auth/providers/resolve") {
       return Response.json({ ok: true, data: { authenticated: true, user: {
         ...record, role_name: "Administrator", capabilities: ["manage_users", "view_content"],

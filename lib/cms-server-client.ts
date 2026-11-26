@@ -1,5 +1,9 @@
+import { HttpBodyError, readLimitedBody } from "./http-body";
+
 const DEFAULT_CMS_BASE_URL = "http://127.0.0.1:4200";
 const DEVELOPMENT_TOKEN = "change-me-in-production";
+
+const MAX_CMS_RESPONSE_BYTES = 32 * 1024 * 1024;
 
 type CmsEnvelope<T> = { ok: boolean; data?: T; error?: { message?: string } };
 
@@ -17,24 +21,39 @@ function cmsApiToken() {
   return token;
 }
 
+export async function fetchCms(pathname: string, options: RequestInit = {}) {
+  const base = new URL(cmsBaseUrl());
+  const url = new URL(pathname, base);
+  if (!["http:", "https:"].includes(base.protocol) || base.username || base.password ||
+      !pathname.startsWith("/") || pathname.startsWith("//") || url.origin !== base.origin) {
+    throw new Error("CMS requests require an HTTP(S) origin and a same-origin path.");
+  }
+  const deadline = AbortSignal.timeout(30_000);
+  const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
+  return fetch(url, { ...options, signal, cache: "no-store", redirect: "error" });
+}
+
+export async function readCmsResponse<T>(response: Response) {
+  const bytes = await readLimitedBody(response, MAX_CMS_RESPONSE_BYTES).catch((error: unknown) => {
+    if (error instanceof HttpBodyError) throw new Error("CMS response exceeds 32 MiB.");
+    throw error;
+  });
+  if (bytes.length === 0) return null;
+  try { return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as T; }
+  catch { throw new Error(`CMS returned an invalid JSON response (${response.status}).`); }
+}
+
 export async function cmsServerRequest<T>(pathname: string, options: CmsRequestOptions = {}): Promise<T> {
   const { session = "", ...requestOptions } = options;
-  const response = await fetch(new URL(pathname, cmsBaseUrl()), {
-    ...requestOptions,
-    cache: "no-store",
-    headers: {
-      Accept: "application/json",
-      ...(session ? { "X-CMS-Session": session } : { Authorization: `Bearer ${cmsApiToken()}` }),
-      ...(requestOptions.body ? { "Content-Type": "application/json" } : {}),
-      ...(requestOptions.headers ?? {}),
-    },
-  });
-  const text = await response.text();
-  let payload: CmsEnvelope<T> | null = null;
-  if (text) {
-    try { payload = JSON.parse(text) as CmsEnvelope<T>; }
-    catch { throw new Error(`CMS returned an invalid JSON response (${response.status}).`); }
-  }
+  const headers = new Headers(requestOptions.headers);
+  headers.set("Accept", "application/json");
+  if (requestOptions.body && !headers.has("content-type")) headers.set("Content-Type", "application/json");
+  headers.delete("Authorization");
+  headers.delete("X-CMS-Session");
+  if (session) headers.set("X-CMS-Session", session);
+  else headers.set("Authorization", `Bearer ${cmsApiToken()}`);
+  const response = await fetchCms(pathname, { ...requestOptions, headers });
+  const payload = await readCmsResponse<CmsEnvelope<T>>(response);
   if (!response.ok || !payload?.ok || payload.data === undefined) {
     throw new Error(payload?.error?.message ?? `CMS request failed with ${response.status}.`);
   }

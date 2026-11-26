@@ -1,3 +1,4 @@
+import { HttpBodyError, mediaType, readForm, readJsonObject } from "../../../lib/http-body";
 import { authenticateStudioRequest, hasCapability, type CmsCapability } from "../../../lib/cms-auth";
 import { createCmsUser, derivePassword, updateCmsUser, updateRegistrationSettings, updateSocialSharingSettings } from "../../../lib/cms-user-store";
 import { cmsStudioRequest, isStudioView, loadStudioData, viewForMutation } from "../../../lib/cms-studio-data";
@@ -62,10 +63,10 @@ export async function POST(request: Request) {
   const user = await authenticateStudioRequest(request);
   if (!user) return response("Sign in to access CMS Studio.", 401);
   try {
-    const contentType = request.headers.get("content-type") ?? "";
-    if (contentType.includes("multipart/form-data")) {
+    const contentType = mediaType(request.headers);
+    if (contentType === "multipart/form-data") {
       if (!hasCapability(user, "upload_media")) return denied("upload_media");
-      const formData = await request.formData();
+      const formData = await readForm(request, MAX_IMAGE_BYTES + 32 * 1024);
       const file = formData.get("file");
       const altText = String(formData.get("alt_text") ?? "").trim();
       if (!(file instanceof File)) return response("Choose an image to upload.", 400);
@@ -80,7 +81,7 @@ export async function POST(request: Request) {
       return response({ path: media.storage_path, media });
     }
 
-    const input = await request.json() as Record<string, unknown>;
+    const input = await readJsonObject(request, 1024 * 1024);
     if (input.action === "setAbilityState") {
       if (!hasCapability(user, "manage_extensions")) return denied("manage_extensions");
       const name = String(input.name ?? "").trim();
@@ -231,6 +232,7 @@ export async function POST(request: Request) {
     }
     return response({ entry: saved, studio: await loadStudioData(request, user, "edit") }, id > 0 ? 200 : 201);
   } catch (error) {
+    if (error instanceof HttpBodyError) return response(error.message, error.status);
     return response(error instanceof Error ? error.message : "CMS write failed", 502);
   }
 }

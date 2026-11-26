@@ -1,5 +1,6 @@
+import { HttpBodyError, mediaType, readForm, readJsonObject } from "../../../../lib/http-body";
 import { authenticateStudioRequest, hasCapability } from "../../../../lib/cms-auth";
-import { inspectExtensionPackage } from "../../../../lib/extension-package";
+import { inspectExtensionPackage, MAX_ARCHIVE } from "../../../../lib/extension-package";
 import { cmsServerRequest } from "../../../../lib/cms-server-client";
 
 function reply(data: unknown, status = 200) {
@@ -47,21 +48,21 @@ export async function POST(request: Request) {
   const auth = await authorize(request);
   if ("response" in auth) return auth.response;
   try {
-    const contentType = request.headers.get("content-type") ?? "";
-    if (contentType.includes("multipart/form-data")) {
-      const form = await request.formData();
+    const contentType = mediaType(request.headers);
+    if (contentType === "multipart/form-data") {
+      const form = await readForm(request, MAX_ARCHIVE + 64 * 1024);
       const file = form.get("package");
       if (!(file instanceof File)) return reply("Choose a theme or plugin ZIP.", 400);
       const inspected = await inspectExtensionPackage(file);
       const requestedKind = String(form.get("kind") ?? "");
       if (requestedKind && requestedKind !== inspected.kind) return reply(`This ZIP contains a ${inspected.kind} manifest, not a ${requestedKind} manifest.`, 400);
       const activate = String(form.get("activate") ?? "false") === "true";
-      const installed = await cmsRequest<{ kind: "theme" | "plugin"; package: unknown }>("/v1/extensions/packages/upload", { method: "POST", body: JSON.stringify({ data_base64: bytesToBase64(new Uint8Array(await file.arrayBuffer())), activate }) });
+      const installed = await cmsRequest<{ kind: "theme" | "plugin"; package: unknown }>("/v1/extensions/packages/upload", { method: "POST", body: JSON.stringify({ data_base64: bytesToBase64(inspected.bytes), activate }) });
       if (installed.kind !== inspected.kind) throw new Error("CMS package verification returned a different extension type.");
       return reply({ installed, kind: installed.kind, package: installed.package }, 201);
     }
 
-    const input = await request.json() as Record<string, unknown>;
+    const input = await readJsonObject(request, 4 * 1024);
     const id = Number(input.id);
     if (!Number.isInteger(id) || id <= 0) return reply("Choose a valid extension.", 400);
     if (input.action === "activateTheme") return reply(await cmsRequest(`/v1/themes/${id}/activate`, { method: "POST" }));
@@ -71,6 +72,7 @@ export async function POST(request: Request) {
     }
     return reply("Unsupported extension action.", 400);
   } catch (error) {
+    if (error instanceof HttpBodyError) return reply(error.message, error.status);
     return reply(error instanceof Error ? error.message : "The extension could not be installed.", 400);
   }
 }

@@ -9,17 +9,19 @@ export class BoundedRateLimit {
     readonly maxKeys = 2_048,
   ) {}
 
-  consume(key: string, now = Date.now()) {
-    const current = this.#attempts.get(key);
-    if (current && current.resetAt > now && current.count >= this.limit) return false;
-    if (!current || current.resetAt <= now) {
-      this.#makeRoom(now);
-      this.#attempts.set(key, { count: 1, resetAt: now + this.windowMs });
-    } else {
-      current.count += 1;
-      this.#attempts.delete(key);
-      this.#attempts.set(key, current);
+  consume(key: string, now = performance.now()) {
+    for (const [expiredKey, attempt] of this.#attempts) {
+      if (attempt.resetAt > now) break;
+      this.#attempts.delete(expiredKey);
     }
+    const current = this.#attempts.get(key);
+    if (current) {
+      if (current.count >= this.limit) return false;
+      current.count += 1;
+      return true;
+    }
+    if (this.#attempts.size >= this.maxKeys) return false;
+    this.#attempts.set(key, { count: 1, resetAt: now + this.windowMs });
     return true;
   }
 
@@ -29,16 +31,5 @@ export class BoundedRateLimit {
 
   get size() {
     return this.#attempts.size;
-  }
-
-  #makeRoom(now: number) {
-    for (const [key, attempt] of this.#attempts) {
-      if (attempt.resetAt <= now) this.#attempts.delete(key);
-    }
-    while (this.#attempts.size >= this.maxKeys) {
-      const oldest = this.#attempts.keys().next().value;
-      if (oldest === undefined) break;
-      this.#attempts.delete(oldest);
-    }
   }
 }

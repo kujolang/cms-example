@@ -1,5 +1,4 @@
-export const CMS_BASE_URL =
-  process.env.CMS_BASE_URL ?? "http://127.0.0.1:4200";
+import { fetchCms, readCmsResponse } from "./cms-server-client";
 
 type CmsEnvelope<T> = {
   ok: boolean;
@@ -50,17 +49,17 @@ export type CmsTaxonomy = {
 };
 
 async function cmsGet<T>(path: string): Promise<T> {
-  const response = await fetch(new URL(path, CMS_BASE_URL), {
-    cache: "no-store",
+  const response = await fetchCms(path, {
     headers: { Accept: "application/json" },
   });
 
   if (!response.ok) {
+    void response.body?.cancel().catch(() => {});
     throw new Error(`CMS request failed with ${response.status}`);
   }
 
-  const payload = (await response.json()) as CmsEnvelope<T>;
-  if (!payload.ok) throw new Error("CMS returned an unsuccessful response");
+  const payload = await readCmsResponse<CmsEnvelope<T>>(response);
+  if (!payload?.ok) throw new Error("CMS returned an unsuccessful response");
   return payload.data;
 }
 

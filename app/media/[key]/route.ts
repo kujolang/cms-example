@@ -1,4 +1,4 @@
-const CMS_BASE_URL = process.env.CMS_BASE_URL ?? "http://127.0.0.1:4200";
+import { fetchCms, readCmsResponse } from "../../../lib/cms-server-client";
 
 function decodeBase64(value: string) {
   const binary = atob(value);
@@ -8,8 +8,23 @@ function decodeBase64(value: string) {
 export async function GET(_request: Request, context: { params: Promise<{ key: string }> | { key: string } }) {
   const { key } = await context.params;
   if (!/^[a-z0-9_-]{8,200}\.(?:png|jpe?g|gif|webp|pdf)$/i.test(key)) return new Response("Not found", { status: 404 });
-  const upstream = await fetch(new URL(`/v1/media/files/${encodeURIComponent(key)}`, CMS_BASE_URL), { cache: "no-store" });
-  const payload = await upstream.json() as { ok: boolean; data?: { mime_type: string; size_bytes: number; data_base64: string } };
-  if (!upstream.ok || !payload.ok || !payload.data) return new Response("Not found", { status: upstream.status === 404 ? 404 : 502 });
-  return new Response(decodeBase64(payload.data.data_base64), { headers: { "Content-Type": payload.data.mime_type, "Content-Length": String(payload.data.size_bytes), "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'" } });
+  try {
+    const upstream = await fetchCms(`/v1/media/files/${encodeURIComponent(key)}`);
+    if (!upstream.ok) {
+      void upstream.body?.cancel().catch(() => {});
+      return new Response("Not found", { status: upstream.status === 404 ? 404 : 502 });
+    }
+    const payload = await readCmsResponse<{ ok: boolean; data?: { mime_type: string; size_bytes: number; data_base64: string } }>(upstream);
+    if (!payload?.ok || !payload.data) return new Response("Not found", { status: 502 });
+    const { mime_type, size_bytes, data_base64 } = payload.data;
+    if (!["image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf"].includes(mime_type) ||
+        !Number.isSafeInteger(size_bytes) || size_bytes <= 0 || size_bytes > 16 * 1024 * 1024) {
+      return new Response("Invalid media", { status: 502 });
+    }
+    const body = decodeBase64(data_base64);
+    if (body.byteLength !== size_bytes) return new Response("Invalid media", { status: 502 });
+    return new Response(body, { headers: { "Content-Type": mime_type, "Content-Length": String(size_bytes), "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'" } });
+  } catch {
+    return new Response("Media unavailable", { status: 502 });
+  }
 }

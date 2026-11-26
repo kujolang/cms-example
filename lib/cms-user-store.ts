@@ -74,9 +74,11 @@ export async function getCmsUser(id: number) {
 }
 
 export async function findCmsUserByEmail(email: string) {
-  const normalized = email.toLowerCase();
-  const users = await listCmsUsers();
-  return users.find((user) => user.email.toLowerCase() === normalized) ?? null;
+  const normalized = email.trim().toLowerCase();
+  if (!normalized || normalized.length > 254) return null;
+  const query = new URLSearchParams({ email: normalized, limit: "1" });
+  const { items } = await cmsServerRequest<{ items: CmsUserRecord[] }>(`/v1/users?${query}`);
+  return items.find((user) => user.email.toLowerCase() === normalized) ?? null;
 }
 
 export function createCmsUser(input: CmsUserInput) {
@@ -120,9 +122,8 @@ export async function ensureLocalDemoUsers(request: Request) {
     { user_key: "editorial-team", username: "editorial-team", email: "admin@fieldnotes.local", display_name: "Editorial Team", first_name: "Editorial", last_name: "Team", role_key: "super_admin", password: "fieldnotes-demo", bio: "Site administrator and publishing lead." },
     { user_key: "maya-chen", username: "maya-chen", email: "editor@fieldnotes.local", display_name: "Maya Chen", first_name: "Maya", last_name: "Chen", role_key: "editor", password: "editor-demo", bio: "Editor focused on practical agentic systems." },
   ];
-  const current = await listCmsUsers();
   for (const demo of demos) {
-    if (current.some((user) => user.email === demo.email)) continue;
+    if (await findCmsUserByEmail(demo.email)) continue;
     const credential = await derivePassword(demo.password);
     try {
       await createCmsUser({ ...demo, password: undefined, ...credential, status: "active", approved_by: "local-bootstrap", social: {} } as CmsUserInput);

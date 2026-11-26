@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
+import { zipSync, strToU8 } from "fflate";
+import { inspectExtensionPackage } from "../lib/extension-package.ts";
+import { readJsonObject } from "../lib/http-body.ts";
 import { BoundedRateLimit } from "../lib/bounded-rate-limit.ts";
 import { cmsServerRequest } from "../lib/cms-server-client.ts";
 
@@ -22,7 +25,8 @@ test("rate-limit state stays bounded and expired keys are reclaimed", () => {
   assert.equal(limiter.consume("a", 2), false);
   limiter.consume("b", 3);
   limiter.consume("c", 4);
-  limiter.consume("d", 5);
+  assert.equal(limiter.consume("d", 5), false);
+  assert.equal(limiter.consume("a", 6), false);
   assert.equal(limiter.size, 3);
   assert.equal(limiter.consume("a", 101), true);
   assert.ok(limiter.size <= 3);
@@ -40,4 +44,49 @@ test("server client reports malformed upstream JSON without leaking its body", a
   process.env.CMS_API_TOKEN = "test-secret";
   globalThis.fetch = async () => new Response("<html>upstream details</html>", { status: 502 });
   await assert.rejects(cmsServerRequest("/v1"), /invalid JSON response \(502\)/);
+});
+
+test("CMS outbound requests preserve exactly one configured credential", async () => {
+  process.env.CMS_API_TOKEN = "test-secret";
+  globalThis.fetch = async (_url, options) => {
+    assert.equal(options.redirect, "error");
+    assert.ok(options.signal instanceof AbortSignal);
+    assert.equal(options.headers.get("authorization"), null);
+    assert.equal(options.headers.get("x-cms-session"), "fixture-session");
+    return Response.json({ ok: true, data: { verified: true } });
+  };
+  const result = await cmsServerRequest("/v1/auth/me", { session: "fixture-session", headers: { Authorization: "Bearer other" } });
+  assert.deepEqual(result, { verified: true });
+});
+
+test("bounded JSON admission handles streaming input, types, and declared length", async () => {
+  const request = (body, headers = {}) => new Request("https://cms.example.test/api", {
+    method: "POST", body, duplex: "half", headers: { "content-type": "application/json", ...headers },
+  });
+  assert.deepEqual(await readJsonObject(request('{"hello":"world"}'), 32), { hello: "world" });
+  await assert.rejects(readJsonObject(request("[]"), 16), { status: 400 });
+  await assert.rejects(readJsonObject(request("{}", { "content-length": "17" }), 16), { status: 413 });
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(12));
+      controller.enqueue(new Uint8Array(12));
+      controller.close();
+    },
+  });
+  await assert.rejects(readJsonObject(request(stream), 16), { status: 413 });
+});
+
+test("extension ZIP inspection verifies the manifest and the exact upload bytes", async () => {
+  const manifest = { schema: "kujo.plugin/v1", key: "fixture" };
+  const compressed = zipSync({
+    "kujo-plugin.json": strToU8(JSON.stringify(manifest)),
+    "assets/notes.txt": strToU8("Example fixture."),
+  }, { level: 6 });
+  const bundle = await inspectExtensionPackage(new File([compressed], "fixture.zip"));
+  assert.equal(bundle.kind, "plugin");
+  assert.deepEqual(bundle.manifest, manifest);
+  assert.deepEqual(bundle.bytes, compressed);
+  assert.equal(bundle.package.file_count, 2);
+  assert.match(bundle.package.sha256, /^[0-9a-f]{64}$/);
+  await assert.rejects(inspectExtensionPackage(new File([compressed.subarray(0, -1)], "incomplete.zip")), /ZIP archive/);
 });

@@ -124,12 +124,12 @@ async function sessionUser(request: Request): Promise<StudioUser | null> {
   }
 }
 
-async function platformUser(request: Request): Promise<StudioUser | null> {
+export async function trustedPlatformIngress(request: Request) {
   // Identity headers are client-controlled unless a trusted ingress authenticates
   // them. A separate, private secret must be injected by that ingress.
   const secret = process.env.CMS_PLATFORM_IDENTITY_SECRET;
   const supplied = request.headers.get("x-cms-platform-identity-secret");
-  if (!secret || secret.length < 32 || !supplied) return null;
+  if (!secret || secret.length < 32 || !supplied) return false;
   const encoder = new TextEncoder();
   const [expected, actual] = await Promise.all([
     crypto.subtle.digest("SHA-256", encoder.encode(secret)),
@@ -139,10 +139,13 @@ async function platformUser(request: Request): Promise<StudioUser | null> {
   const right = new Uint8Array(actual);
   let difference = 0;
   for (let index = 0; index < left.length; index += 1) difference |= left[index] ^ right[index];
-  if (difference !== 0) return null;
+  return difference === 0;
+}
+
+async function platformUser(request: Request): Promise<StudioUser | null> {
   const id = request.headers.get("oai-authenticated-user-id");
   const email = request.headers.get("oai-authenticated-user-email")?.toLowerCase();
-  if (!id || !email) return null;
+  if (!id || id.length > 256 || !email || email.length > 254 || !(await trustedPlatformIngress(request))) return null;
   let record = await findCmsUserByEmail(email);
   if (!record) {
     const settings = await getRegistrationSettings();
@@ -207,6 +210,7 @@ export function hasCapability(user: StudioUser, capability: CmsCapability) {
 }
 
 export function sessionCookie(request: Request, token: string, maxAge = 8 * 60 * 60) {
-  const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
+  const production = process.env.NODE_ENV === "production" && process.env.CMS_STUDIO_ALLOW_DEMO_USERS !== "true";
+  const secure = production || new URL(request.url).protocol === "https:" ? "; Secure" : "";
   return `${CMS_SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`;
 }

@@ -32,7 +32,7 @@ fi
 
 CMS_TEST_PORT="${CMS_TEST_PORT:-$(node -e 'const net=require("node:net");const s=net.createServer();s.listen(0,"127.0.0.1",()=>{process.stdout.write(String(s.address().port));s.close()})')}"
 export CMS_BASE_URL="http://127.0.0.1:${CMS_TEST_PORT}"
-export CMS_API_TOKEN="${CMS_API_TOKEN:-cms-example-test-token-$(node -e 'process.stdout.write(require("node:crypto").randomBytes(24).toString("hex"))')}"
+export CMS_API_TOKEN="cms-example-test-token-$(node -e 'process.stdout.write(require("node:crypto").randomBytes(24).toString("hex"))')"
 export CMS_STUDIO_ALLOW_PASSWORD_LOGIN=true
 export CMS_STUDIO_ALLOW_DEMO_USERS=true
 
@@ -74,7 +74,9 @@ node --test tests/backend-version.test.mjs
 node scripts/check-backend-version.mjs
 npm run cms:seed >/dev/null
 npm run brand:check
-npm run build
+CMS_TEST_BUILD_SECRET="cms-example-build-test-$(node -e 'process.stdout.write(require("node:crypto").randomBytes(24).toString("hex"))')"
+CMS_PLATFORM_IDENTITY_SECRET="${CMS_TEST_BUILD_SECRET}" npm run build
+CMS_TEST_BUILD_SECRET="${CMS_TEST_BUILD_SECRET}" node --test tests/build-bindings.test.mjs
 node --import ./tests/register-cloudflare-loader.mjs --test tests/rendered-html.test.mjs
 env -u CMS_STUDIO_ALLOW_PASSWORD_LOGIN -u CMS_STUDIO_ALLOW_DEMO_USERS node --import tsx --test tests/auth-boundaries.test.mjs
 env -u CMS_STUDIO_ALLOW_PASSWORD_LOGIN -u CMS_STUDIO_ALLOW_DEMO_USERS node --import tsx --test tests/unit-boundaries.test.mjs

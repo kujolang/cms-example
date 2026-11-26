@@ -7,7 +7,7 @@ CMS Example 1.2.0 supplies the public frontend and Studio for [Kujo CMS 1.2.1](h
 
 Agent-facing code map and targeted verification: [`AGENTS.md`](AGENTS.md).
 
-Dependency security: Vite is pinned to 8.3.5. Until upstream ships a braces fix, this repository installs its reviewed, depth-bounded private fork via an npm override. See [`vendor/braces/SECURITY-PATCH.md`](vendor/braces/SECURITY-PATCH.md). `npm run check` runs both fork regression tests and the full dependency audit.
+Dependency security: Vite is pinned to 8.3.5 and React and its Server Components runtime to 19.2.9. The satori override keeps its private fflate dependency on the patched 0.7.5 release. Until upstream ships a braces fix, this repository installs its reviewed, depth-bounded private fork via an npm override. See [`vendor/braces/SECURITY-PATCH.md`](vendor/braces/SECURITY-PATCH.md). `npm run check` runs both fork regression tests and the full dependency audit.
 
 It includes:
 
@@ -33,7 +33,7 @@ All shipped raster assets use WebP. Public article cards lazy-load images, while
 
 ## Run It
 
-Check out CMS v1.2.1 in `../cms` and run `kennel install` there. Then install this frontend’s dependencies:
+Check out CMS v1.2.1 in `../cms` and run `kennel install` there. Use Node 22.23.5+, 24.22.3+, or 26.13.1+ on the supported release lines, then install this frontend’s dependencies:
 
 ```bash
 npm ci
@@ -109,7 +109,7 @@ Override either path when needed:
 CMS_REPO=/path/to/cms KUJO_BIN=/path/to/kujo npm run cms:start
 ```
 
-The frontend uses `CMS_BASE_URL=http://127.0.0.1:4200` by default. Copy `.env.example` to `.env` when you need a different backend URL or a rotated session secret.
+The frontend uses `CMS_BASE_URL=http://127.0.0.1:4200` by default. Use a local ignored `.env` or `.dev.vars` for development settings. In production, set `CMS_BASE_URL` as a runtime binding and supply `CMS_API_TOKEN` and any `CMS_PLATFORM_IDENTITY_SECRET` as Worker secrets. Build output contains neither the secret values nor local preview variables.
 
 Local startup generates a private bootstrap token in `.data/cms-api-token`, and the seed script reads the same token. Override `CMS_API_TOKEN` when needed and apply the production hardening guidance in the CMS HOWTO before deployment.
 
@@ -119,7 +119,7 @@ Local startup generates a private bootstrap token in `.data/cms-api-token`, and 
 npm run check
 ```
 
-The test harness starts an isolated CMS on an available loopback port, seeds a
+The test harness starts an isolated CMS on an available loopback port, uses a fresh fixture token, checks build outputs for credential values, seeds a
 temporary database, builds the application, runs rendered and authentication
 regressions, and removes the temporary state. It does not depend on a developer
 server or `.data/cms.db`; the sibling `../cms` checkout and a Kujo executable are

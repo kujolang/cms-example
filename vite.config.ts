@@ -1,6 +1,8 @@
 import { sites } from "@openai/sites-vite-plugin";
 import vinext from "vinext";
-import { defineConfig } from "vite";
+import { existsSync, readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
+import { defineConfig, loadEnv } from "vite";
 import hostingConfig from "./.openai/hosting.json" with { type: "json" };
 
 const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
@@ -8,19 +10,29 @@ const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
 
 const { d1, r2 } = hostingConfig;
 
-const runtimeVars = Object.fromEntries(
-  ["CMS_BASE_URL", "CMS_API_TOKEN", "CMS_SESSION_SECRET"]
-    .map((name) => [name, process.env[name]] as const)
-    .filter((entry): entry is readonly [string, string] => Boolean(entry[1])),
-);
+const runtimeBindingNames = [
+  "CMS_BASE_URL",
+  "CMS_API_TOKEN",
+  "CMS_PLATFORM_IDENTITY_SECRET",
+  "CMS_STUDIO_ALLOW_PASSWORD_LOGIN",
+];
+
+function localBindingNames() {
+  const environment = process.env.CLOUDFLARE_ENV;
+  const files = [...(environment && /^[a-z0-9_-]+$/i.test(environment) ? [`.dev.vars.${environment}`] : []), ".dev.vars"];
+  const explicitFile = files.find((file) => existsSync(file));
+  const values = explicitFile
+    ? parseEnv(readFileSync(explicitFile, "utf8"))
+    : loadEnv(environment ?? "development", process.cwd(), "CMS_");
+  return runtimeBindingNames.filter((name) => Boolean(values[name]));
+}
 
 // macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
 const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
 
 const localBindingConfig = {
   main: "./worker/index.ts",
-  compatibility_flags: ["nodejs_compat"],
-  vars: runtimeVars,
+  compatibility_flags: ["nodejs_compat", "nodejs_compat_populate_process_env"],
   d1_databases: d1
     ? [
         {
@@ -40,7 +52,7 @@ const localBindingConfig = {
     : [],
 };
 
-export default defineConfig(async () => {
+export default defineConfig(async ({ command, isPreview }) => {
   // Keep Wrangler and Miniflare state project-local. These are non-secret tool
   // settings; application environment belongs in ignored `.env*` files.
   process.env.WRANGLER_WRITE_LOGS ??= "false";
@@ -59,7 +71,11 @@ export default defineConfig(async () => {
       sites(),
       cloudflare({
         viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
-        config: localBindingConfig,
+        config: {
+          ...localBindingConfig,
+          // Exclude local secrets from generated deployment artifacts and preview files.
+          secrets: { required: command === "serve" && !isPreview ? localBindingNames() : [] },
+        },
       }),
     ],
   };

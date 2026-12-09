@@ -113,6 +113,33 @@ The frontend uses `CMS_BASE_URL=http://127.0.0.1:4200` by default. Use a local i
 
 Local startup generates a private bootstrap token in `.data/cms-api-token`, and the seed script reads the same token. Override `CMS_API_TOKEN` when needed and apply the production hardening guidance in the CMS HOWTO before deployment.
 
+### First-party extension catalog
+
+Set `CMS_EXTENSION_CATALOG_URL` as a Studio runtime variable to the final URL of a
+`kujo.cms.catalog/v1` JSON index from a trusted publisher. HTTPS works for hosted
+and self-hosted indexes. Loopback HTTP works for local development. If the index
+and its assets are served from loopback HTTP, open Studio on the same computer
+and use that index origin for its relative asset URLs.
+
+In **Themes** or **Plugins**, choose **Browse catalog** to search by name, feature
+description, category, or dependency. Filter by package type, category, and
+verification status. The catalog flags newer verified stable releases for
+installed packages. Blueprint entries link to their documented setup
+procedures. The installed library remains accessible when the index is offline.
+
+For a verified theme or plugin with a release artifact and SHA-256 digest,
+download the release and choose **Upload this release**. Studio checks the ZIP
+identity and bytes against the selected release before passing the upload to
+CMS. Ordinary ZIP uploads remain available under **Installed**. Studio starts
+new uploads with activation unchecked. Theme selection and plugin activation
+record CMS status. Frontend deployment and external plugin runtime configuration
+use their respective operational procedures.
+
+The index endpoint is configured server-side. The adapter reads at most 1 MiB of
+JSON and does not follow redirects, send CMS credentials, or download ZIP
+artifacts. The browser opens artifact and demo links as explicit user actions.
+When hosting Studio, supply the catalog URL as a runtime binding.
+
 ## Validate
 
 ```bash

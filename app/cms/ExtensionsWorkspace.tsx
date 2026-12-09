@@ -12,11 +12,14 @@ import {
   IconX,
 } from "@tabler/icons-react";
 
-type Kind = "theme" | "plugin";
+import ExtensionCatalog from "./ExtensionCatalog";
+import type { AvailableCatalog, CatalogEntry } from "../../lib/first-party-catalog";
 import type { ExtensionData, InstalledExtension } from "../../lib/cms-studio-data";
 
-async function extensionRequest<T>(options?: RequestInit) {
-  const response = await fetch("/api/cms/extensions", options);
+type Kind = "theme" | "plugin";
+
+async function extensionRequest<T>(options?: RequestInit, view?: "available") {
+  const response = await fetch(view === "available" ? "/api/cms/extensions?view=available" : "/api/cms/extensions", options);
   const payload = await response.json() as { ok: boolean; data?: T; error?: string };
   if (response.status === 401) {
     window.location.assign(`/cms/login?returnTo=${encodeURIComponent(window.location.pathname)}`);
@@ -26,6 +29,10 @@ async function extensionRequest<T>(options?: RequestInit) {
   return payload.data;
 }
 
+function loadAvailable(signal: AbortSignal) {
+  return extensionRequest<AvailableCatalog>({ signal }, "available");
+}
+
 function formatBytes(value = 0) {
   if (!value) return "Manifest install";
   return value < 1024 * 1024 ? `${Math.ceil(value / 1024)} KB package` : `${(value / 1024 / 1024).toFixed(1)} MB package`;
@@ -33,17 +40,22 @@ function formatBytes(value = 0) {
 
 export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData }: { kind: Kind; refreshKey?: number; initialData: ExtensionData | null }) {
   const [data, setData] = useState<ExtensionData | null>(initialData);
+  const [showCatalog, setShowCatalog] = useState(false);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [release, setRelease] = useState<CatalogEntry | null>(null);
   const [installKind, setInstallKind] = useState<Kind | null>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [activate, setActivate] = useState(true);
+  const [activate, setActivate] = useState(false);
   const [working, setWorking] = useState(false);
   const [notice, setNotice] = useState("");
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const hydrated = useRef(Boolean(initialData));
 
   const refresh = async () => {
-    try { setData(await extensionRequest<ExtensionData>()); setNotice(""); }
+    try { setData(await extensionRequest<ExtensionData>()); }
     catch (error) { setNotice(error instanceof Error ? error.message : `${kind === "theme" ? "Themes" : "Plugins"} are unavailable.`); }
   };
 
@@ -53,15 +65,29 @@ export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData 
       return;
     }
     let active = true;
-    void extensionRequest<ExtensionData>().then((next) => { if (active) { setData(next); setNotice(""); } }).catch((error) => { if (active) setNotice(error instanceof Error ? error.message : `${kind === "theme" ? "Themes" : "Plugins"} are unavailable.`); }).finally(() => { if (active) setWorking(false); });
+    void extensionRequest<ExtensionData>().then((next) => { if (active) { setData(next); setNotice(""); } }).catch((error) => { if (active) setNotice(error instanceof Error ? error.message : `${kind === "theme" ? "Themes" : "Plugins"} are unavailable.`); });
     return () => { active = false; };
   }, [kind, refreshKey]);
 
-  const openInstaller = (kind: Kind) => {
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || !installKind) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [installKind]);
+
+  const openInstaller = (kind: Kind, selectedRelease: CatalogEntry | null = null) => {
+    setRelease(selectedRelease);
     setInstallKind(kind);
     setFile(null);
-    setActivate(true);
+    setActivate(false);
+    setDragging(false);
     setNotice("");
+  };
+
+  const closeInstaller = () => {
+    dialogRef.current?.close();
+    setInstallKind(null);
   };
 
   const install = async () => {
@@ -72,9 +98,13 @@ export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData 
       form.set("package", file);
       form.set("kind", installKind);
       form.set("activate", String(activate));
+      if (release) {
+        form.set("catalogKey", release.key);
+        form.set("catalogVersion", release.version);
+      }
       await extensionRequest({ method: "POST", body: form });
-      setInstallKind(null);
-      setNotice(`${installKind === "theme" ? "Theme" : "Plugin"} installed${activate ? " and activated" : ""}.`);
+      closeInstaller();
+      setNotice(`${installKind === "theme" ? "Theme" : "Plugin"} package installed${activate ? " and marked active in CMS" : ""}.`);
       await refresh();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "The package could not be installed.");
@@ -85,24 +115,40 @@ export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData 
     setWorking(true);
     try {
       await extensionRequest({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: actionName, id: item.id, status }) });
-      setNotice(actionName === "activateTheme" ? `${item.manifest.name} is now the active theme.` : `${item.manifest.name} is now ${status}.`);
+      setNotice(actionName === "activateTheme" ? `${item.manifest.name} is now selected in CMS.` : `${item.manifest.name} is now ${status} in CMS.`);
       await refresh();
     } catch (error) { setNotice(error instanceof Error ? error.message : "The extension could not be updated."); }
     finally { setWorking(false); }
   };
 
   const items = kind === "theme" ? data?.catalog.themes ?? [] : data?.catalog.plugins ?? [];
+  const terms = query.toLowerCase().trim().split(/\s+/);
+  const filtered = items.filter(({ status, manifest }) =>
+    (!statusFilter || status === statusFilter) &&
+    terms.every((term) => [manifest.name, manifest.key, manifest.description ?? "", manifest.version]
+      .some((value) => value.toLowerCase().includes(term))),
+  );
   return <div className="extensions-workspace">
-    {notice && <div className="extensions-notice" role="status">{notice}</div>}
+    <div className="extension-view-switcher" role="group" aria-label="Extension library view">
+      <button type="button" className="button button-small" aria-pressed={!showCatalog} onClick={() => setShowCatalog(false)}>Installed</button>
+      <button type="button" className="button button-small" aria-pressed={showCatalog} onClick={() => setShowCatalog(true)}>Browse catalog</button>
+    </div>
+    {notice && !installKind && <div className="extensions-notice" role="status">{notice}</div>}
 
-    <section className="extension-library">
+    {showCatalog ? <ExtensionCatalog kind={kind} library={data?.catalog} refreshKey={refreshKey} load={loadAvailable} install={openInstaller} /> : <section className="extension-library">
       <div className="extension-library-head">
         <span className="extension-count">{kind === "theme" ? data?.catalog.counts.themes ?? 0 : data?.catalog.counts.plugins ?? 0} installed</span>
         <button type="button" className="button" onClick={() => openInstaller(kind)}><IconUpload size={18} /><span>Upload {kind} ZIP</span></button>
       </div>
 
+      <div className="extension-filters">
+        <label>Search installed {kind}s<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+        <label>Status<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+          <option value="">All statuses</option><option value="active">Active in CMS</option><option value="inactive">Inactive</option>
+        </select></label>
+      </div>
       <div className="extension-grid">
-        {items.map((item) => {
+        {filtered.map((item) => {
           const active = item.status === "active";
           const repository = item.manifest.distribution?.repository || item.manifest.distribution?.homepage;
           const tags = kind === "theme" ? item.manifest.supports ?? [] : item.manifest.capabilities ?? [];
@@ -110,10 +156,11 @@ export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData 
           return <article className={`extension-card ${active ? "active" : ""}`} key={`${kind}-${item.id}`}>
             <div className={`extension-card-icon ${artwork ? "has-image" : ""}`}>{artwork ? <img src={artwork} alt={`${item.manifest.name} artwork`} /> : kind === "theme" ? <IconPalette size={25} /> : <IconPlug size={25} />}</div>
             <div className="extension-card-body">
-              <div className="extension-title"><div><h3>{item.manifest.name}</h3><span>v{item.manifest.version}</span></div>{active && <em><IconCheck size={14} /> Active</em>}</div>
+              <div className="extension-title"><div><h3>{item.manifest.name}</h3><span>v{item.manifest.version}</span></div>{active ? <em><IconCheck size={14} /> Active in CMS</em> : <span className="extension-inactive">Inactive</span>}</div>
               <p>{item.manifest.description || `A portable ${kind} package.`}</p>
               <div className="extension-tags">{tags.slice(0, 4).map((tag) => <span key={tag}>{tag.replace(/_/g, " ")}</span>)}</div>
               <small>By {item.manifest.author?.url ? <a href={item.manifest.author.url} target="_blank" rel="noreferrer">{item.manifest.author.name || "Independent creator"}</a> : item.manifest.author?.name || "Independent creator"} · {formatBytes(item.package?.size_bytes)}</small>
+              {item.package?.sha256 && <details className="extension-receipt"><summary>Package receipt</summary><p>SHA-256 <code>{item.package.sha256}</code></p></details>}
               <div className="extension-card-actions">
                 {kind === "theme" && !active && <button type="button" className="button button-small" disabled={working} onClick={() => void action("activateTheme", item)}><IconCheck size={16} /><span>Activate</span></button>}
                 {kind === "plugin" && <button type="button" className={`button button-small ${active ? "button-secondary" : ""}`} disabled={working} onClick={() => void action("setPluginStatus", item, active ? "inactive" : "active")}><IconPlug size={16} /><span>{active ? "Deactivate" : "Activate"}</span></button>}
@@ -122,23 +169,26 @@ export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData 
             </div>
           </article>;
         })}
+        {items.length > 0 && filtered.length === 0 && <p className="extension-library-status" role="status">No installed {kind}s match these filters.</p>}
         {items.length === 0 && <div className="extensions-empty"><div>{kind === "theme" ? <IconPalette size={28} /> : <IconPlug size={28} />}</div><h3>No {kind}s installed yet</h3><p>Upload a portable ZIP to add one without touching the command line.</p><button type="button" className="button" onClick={() => openInstaller(kind)}><IconUpload size={17} /><span>Choose ZIP</span></button></div>}
       </div>
-    </section>
+    </section>}
 
     <section className="extension-maker-panel"><div><h2>Create your own {kind}</h2><p>Every package has a small, documented manifest and stays in its own repository. Fork the bundled Field Notes theme or the contact form plugin, remix it, and distribute the ZIP yourself.</p></div><div><a className="button extension-starter-button" href={kind === "theme" ? "https://github.com/kujolang/cms-field-notes-theme" : "https://github.com/kujolang/cms-contact-form"} target="_blank" rel="noreferrer"><IconDownload size={17} /><span>Open starter repository</span></a></div></section>
 
-    {installKind && <div className="extension-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !working) setInstallKind(null); }}>
-      <section className="extension-modal" role="dialog" aria-modal="true" aria-labelledby="extension-install-title">
-        <header><div><span className="eyebrow">One-click setup</span><h2 id="extension-install-title">Install {installKind}</h2></div><button type="button" className="icon-button" aria-label="Close installer" disabled={working} onClick={() => setInstallKind(null)}><IconX size={19} /></button></header>
-        <p>Upload the ZIP you downloaded from a creator. The package is checked before anything is registered with your CMS.</p>
-        <button type="button" className={`extension-dropzone ${dragging ? "dragging" : ""}`} onClick={() => inputRef.current?.click()} onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => { event.preventDefault(); setDragging(false); setFile(event.dataTransfer.files[0] ?? null); }}>
+    {installKind && <dialog ref={dialogRef} className="extension-modal" aria-labelledby="extension-install-title" onCancel={(event) => {
+      event.preventDefault();
+      if (!working) closeInstaller();
+    }}>
+        <header><div><h2 id="extension-install-title">Install {installKind}</h2></div><button type="button" className="icon-button" aria-label="Close installer" disabled={working} onClick={closeInstaller}><IconX size={19} /></button></header>
+        <p>{release ? `Upload ${release.name} v${release.version}. Studio will match its SHA-256 digest to the catalog.` : "Choose a ZIP package to register it with CMS."}</p>
+        {notice && <div className="extensions-notice" role="alert">{notice}</div>}
+        <button type="button" className={`extension-dropzone ${dragging ? "dragging" : ""}`} disabled={working} onClick={() => inputRef.current?.click()} onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => { event.preventDefault(); setDragging(false); if (!working) setFile(event.dataTransfer.files[0] ?? null); }}>
           <IconUpload size={29} /><strong>{file ? file.name : "Drop a ZIP here"}</strong><span>{file ? formatBytes(file.size) : "or click to choose a package up to 16 MB"}</span>
         </button>
-        <input ref={inputRef} className="visually-hidden" type="file" accept=".zip,application/zip" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
-        <div className="extension-activate-option"><input id="activate-extension-after-install" type="checkbox" checked={activate} onChange={(event) => setActivate(event.target.checked)} /><label htmlFor="activate-extension-after-install"><b>Activate after installing</b><small>{installKind === "theme" ? "This becomes the site’s selected theme." : "The plugin can begin providing its declared features."}</small></label></div>
-        <footer><button type="button" className="button button-secondary" disabled={working} onClick={() => setInstallKind(null)}>Cancel</button><button type="button" className="button" disabled={!file || working} onClick={() => void install()}><IconUpload size={17} /><span>{working ? "Checking package…" : "Install now"}</span></button></footer>
-      </section>
-    </div>}
+        <input ref={inputRef} className="visually-hidden" type="file" tabIndex={-1} disabled={working} accept=".zip,application/zip" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+        <div className="extension-activate-option"><input id="activate-extension-after-install" type="checkbox" checked={activate} disabled={working} onChange={(event) => setActivate(event.target.checked)} /><label htmlFor="activate-extension-after-install"><b>Activate after installing</b><small>{installKind === "theme" ? "CMS records the selected theme. Frontend deployment is separate." : "CMS enables the plugin’s declared integrations. Runtime configuration is separate."}</small></label></div>
+        <footer><button type="button" className="button button-secondary" disabled={working} onClick={closeInstaller}>Cancel</button><button type="button" className="button" disabled={!file || working} onClick={() => void install()}><IconUpload size={17} /><span>{working ? "Checking package…" : "Install now"}</span></button></footer>
+    </dialog>}
   </div>;
 }

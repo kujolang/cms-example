@@ -9,7 +9,7 @@ Reviewed `main` at `9c2a1af780daaaf9df2a2be65a4802940d2eb7fe` and verified code 
 | CMSX-03 | P2 | Build dependency | Update the affected Terser lock resolution. | Fixed |
 | CMSX-04 | P1 | Cloudflare tooling | Align the Vite plugin, Wrangler, and Workers types on compatible releases that resolve the WebSocket dependency alert. | Fixed |
 
-The runtime dependencies, frontend and Studio contracts, CMS API integration, storage formats and configuration remain compatible. No deployments or performance improvements are claimed. The Drupal-free CMS example uses its existing local CMS test fixture and does not require a coordinated release.
+The runtime dependencies, frontend and Studio contracts, CMS API integration, storage formats and configuration remain compatible. No deployments or performance improvements are claimed. The CMS example uses its existing local CMS test fixture and does not require a coordinated release.
 
 | Command | Result |
 | --- | --- |

@@ -6,7 +6,7 @@ const waitingReaders: Array<() => void> = [];
 let activeReaders = 0;
 const MAX_CONCURRENT_READS = 3;
 
-export type StudioView = "dashboard" | "content" | "new" | "edit" | "taxonomies" | "seo" | "ai" | "themes" | "plugins" | "users" | "userNew" | "userEdit";
+export type StudioView = "dashboard" | "content" | "new" | "edit" | "taxonomies" | "seo" | "ai" | "themes" | "plugins" | "blueprints" | "users" | "userNew" | "userEdit";
 export type Term = { id: number; name: string; slug: string };
 export type Taxonomy = { id: number; taxonomy_key: string; label: string; description: string; hierarchical?: number | boolean; terms: Term[] };
 export type ContentType = { id: number; type_key: string; label: string; singular_label: string; description: string };
@@ -162,7 +162,7 @@ export function viewForMutation(action: unknown): StudioView {
 }
 
 export function isStudioView(value: string | null): value is StudioView {
-  return value !== null && ["dashboard", "content", "new", "edit", "taxonomies", "seo", "ai", "themes", "plugins", "users", "userNew", "userEdit"].includes(value);
+  return value !== null && ["dashboard", "content", "new", "edit", "taxonomies", "seo", "ai", "themes", "plugins", "blueprints", "users", "userNew", "userEdit"].includes(value);
 }
 
 export type { CmsCapability, StudioUser };

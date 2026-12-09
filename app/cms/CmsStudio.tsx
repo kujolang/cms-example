@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   IconArticle,
+  IconTemplate,
   IconBold,
   IconChartDots3,
   IconCheck,
@@ -42,6 +43,7 @@ import {
 import SeoWorkspace from "./SeoWorkspace";
 import AiWorkspace from "./AiWorkspace";
 import ExtensionsWorkspace from "./ExtensionsWorkspace";
+import BlueprintWorkspace from "./blueprints/BlueprintWorkspace";
 import type { CmsCapability as Capability, Entry, RegistrationSettings, StudioData, StudioView, Taxonomy } from "../../lib/cms-studio-data";
 type FormState = {
   id: number;
@@ -188,6 +190,7 @@ const navItems = [
   { key: "ai", href: "/cms/ai", label: "AI & automation", view: "ai", icon: IconSparkles, order: 500, capability: "manage_extensions" },
   { key: "themes", href: "/cms/themes", label: "Themes", view: "themes", icon: IconPalette, order: 600, capability: "manage_extensions" },
   { key: "plugins", href: "/cms/plugins", label: "Plugins", view: "plugins", icon: IconPlug, order: 700, capability: "manage_extensions" },
+  { key: "blueprints", href: "/cms/blueprints", label: "Blueprints", view: "blueprints", icon: IconTemplate, order: 750, capability: "manage_extensions" },
   { key: "users", href: "/cms/users", label: "Users & roles", view: "users", icon: IconUsers, order: 800, capability: "manage_users" },
 ] as const;
 
@@ -575,6 +578,7 @@ export default function CmsStudio({ view = "dashboard", entryId, userId, initial
         {view === "seo" && <>{header("Search and social presentation", "SEO & sharing", false)}<SeoWorkspace contentTypes={studio.contentTypes} initialSharing={studio.socialSharing} initialReport={studio.seoReport} /></>}
         {view === "ai" && <>{header("", "AI & automation", <button type="button" className="studio-action refresh-action" onClick={() => setAiRefreshKey((value) => value + 1)}><IconRefresh size={17} /><span>Refresh</span></button>)}<AiWorkspace refreshKey={aiRefreshKey} initialData={studio.ai} /></>}
         {view === "themes" && <>{header("", "Themes", <button type="button" className="studio-action refresh-action" onClick={() => setExtensionRefreshKey((value) => value + 1)}><IconRefresh size={17} /><span>Refresh</span></button>)}<ExtensionsWorkspace kind="theme" refreshKey={extensionRefreshKey} initialData={studio.extensions} /></>}
+        {view === "blueprints" && <>{header("", "Blueprints")}<BlueprintWorkspace /></>}
         {view === "plugins" && <>{header("", "Plugins", <button type="button" className="studio-action refresh-action" onClick={() => setExtensionRefreshKey((value) => value + 1)}><IconRefresh size={17} /><span>Refresh</span></button>)}<ExtensionsWorkspace kind="plugin" refreshKey={extensionRefreshKey} initialData={studio.extensions} /></>}
         {view === "users" && <>{header("People, roles, and access", "Users", false)}
           <div className="users-toolbar"><label className="studio-search"><span>Search users</span><div className="search-control"><IconSearch size={18} /><input value={userSearch} onChange={(event) => setUserSearch(event.target.value)} placeholder="Name, email, or username" /></div></label><Link className="button" href="/cms/users/new"><IconUserPlus size={18} /> Add user</Link></div>

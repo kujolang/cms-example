@@ -77,10 +77,12 @@ node scripts/check-backend-version.mjs
 npm run cms:seed >/dev/null
 npm run brand:check
 CMS_TEST_BUILD_SECRET="cms-example-build-test-$(node -e 'process.stdout.write(require("node:crypto").randomBytes(24).toString("hex"))')"
-CMS_PLATFORM_IDENTITY_SECRET="${CMS_TEST_BUILD_SECRET}" npm run build
-CMS_TEST_BUILD_SECRET="${CMS_TEST_BUILD_SECRET}" node --test tests/build-bindings.test.mjs
+CMS_TEST_BLUEPRINT_SECRET="cms-example-blueprint-test-$(node -e 'process.stdout.write(require("node:crypto").randomBytes(24).toString("hex"))')"
+CMS_PLATFORM_IDENTITY_SECRET="${CMS_TEST_BUILD_SECRET}" CMS_BLUEPRINT_OPERATOR_TOKEN="${CMS_TEST_BLUEPRINT_SECRET}" npm run build
+CMS_TEST_BUILD_SECRET="${CMS_TEST_BUILD_SECRET}" CMS_TEST_BLUEPRINT_SECRET="${CMS_TEST_BLUEPRINT_SECRET}" node --test tests/build-bindings.test.mjs
 node --import ./tests/register-cloudflare-loader.mjs --test tests/rendered-html.test.mjs
 env -u CMS_STUDIO_ALLOW_PASSWORD_LOGIN -u CMS_STUDIO_ALLOW_DEMO_USERS node --import tsx --test tests/auth-boundaries.test.mjs
 env -u CMS_STUDIO_ALLOW_PASSWORD_LOGIN -u CMS_STUDIO_ALLOW_DEMO_USERS node --import tsx --test tests/unit-boundaries.test.mjs
 env -u CMS_STUDIO_ALLOW_PASSWORD_LOGIN -u CMS_STUDIO_ALLOW_DEMO_USERS node --import tsx --test tests/first-party-catalog.test.mjs
 env -u CMS_STUDIO_ALLOW_PASSWORD_LOGIN -u CMS_STUDIO_ALLOW_DEMO_USERS node --import tsx --test tests/extension-settings.test.mjs
+env -u CMS_STUDIO_ALLOW_PASSWORD_LOGIN -u CMS_STUDIO_ALLOW_DEMO_USERS node --import tsx --test tests/blueprint-studio.test.mjs

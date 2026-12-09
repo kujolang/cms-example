@@ -149,6 +149,44 @@ load the latest revision. The editor requires the CMS extension settings
 endpoints and the corresponding CMS permission (`admin.settings` for themes
 or `admin.plugins` for plugins).
 
+### Blueprint operator
+
+Studio's **Blueprints** page connects to an optional, separate Node service.
+The service is disabled until both sides are configured. It reads the ten
+bundled profiles and their checked media from a trusted local CMS checkout.
+Keep that checkout on a reviewed revision and writable only by its maintainer.
+The operator accepts fixed profile IDs and applies to the one configured CMS.
+
+On the host running the operator, set `CMS_BLUEPRINT_CMS_REPO` to the absolute
+path of that checkout, and set `CMS_BASE_URL`, an authorized `CMS_API_TOKEN`,
+and a distinct random `CMS_BLUEPRINT_OPERATOR_TOKEN`. Supply any additional
+environment settings required by the selected blueprint. Start the operator:
+
+```sh
+node scripts/blueprint-operator.mjs
+```
+
+It binds only to loopback on port 4343 by default. Set
+`CMS_BLUEPRINT_OPERATOR_URL=http://127.0.0.1:4343` and the matching
+`CMS_BLUEPRINT_OPERATOR_TOKEN` in Studio's runtime configuration for local use.
+Keep the token in an ignored local secrets file or a production secret binding.
+When Studio runs on another host, use a restricted HTTPS ingress in front of the
+operator and set that origin as `CMS_BLUEPRINT_OPERATOR_URL`. Configure the same
+`CMS_BASE_URL` origin on both services so Studio cannot send an operation to a
+different CMS. Keep the operator's CMS token and local checkout path on its host.
+
+An administrator with full CMS permissions can select a blueprint, preview
+dependencies and conflicts, and explicitly confirm publication of demo
+content. The operator recalculates the preview before apply. Use the setup
+instructions to prepare the exact dependencies first. After an interrupted
+apply, review the completed resource IDs and run a fresh preview. Apply creates
+missing records through the canonical CMS blueprint installer and preserves
+existing content. Edit authored profiles in the trusted checkout.
+
+Run `CMS_REPO=/path/to/cms node --test tests/blueprint-operator.test.mjs` against
+a CMS checkout containing the blueprint runtime to exercise native preview and
+apply, including stale and conflicting previews.
+
 ## Validate
 
 ```bash

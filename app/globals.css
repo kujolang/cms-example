@@ -701,3 +701,11 @@ input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visib
   .seo-modal-backdrop { padding: 0; }
   .seo-modal { max-height: 100vh; }
 }
+
+.blueprint-workspace { display: grid; gap: 16px; }
+.blueprint-workspace .extension-filters { align-items: end; }
+.blueprint-preview { border: 1px solid var(--line); padding: 20px; background: white; overflow-wrap: anywhere; }
+.blueprint-preview h2 { margin-top: 0; }
+.blueprint-preview pre { white-space: pre-wrap; }
+.blueprint-preview details, .blueprint-preview form { margin-top: 12px; }
+.blueprint-preview form { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }

@@ -12,6 +12,7 @@ const { d1, r2 } = hostingConfig;
 
 const runtimeBindingNames = [
   "CMS_BASE_URL",
+  "CMS_EXTENSION_CATALOG_URL",
   "CMS_API_TOKEN",
   "CMS_PLATFORM_IDENTITY_SECRET",
   "CMS_STUDIO_ALLOW_PASSWORD_LOGIN",

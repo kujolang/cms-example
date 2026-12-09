@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { test } from "node:test";
+import { strToU8, zipSync } from "fflate";
+import { GET, POST } from "../app/api/cms/extensions/route.ts";
+import { loadFirstPartyCatalog } from "../lib/first-party-catalog.ts";
+
+const catalogUrl = "https://catalog.example.test/releases/catalog.json";
+const studioUrl = "https://studio.example.test/api/cms/extensions";
+const entry = {
+  kind: "plugin",
+  key: "release_fixture",
+  name: "Release fixture",
+  description: "A catalog transport fixture.",
+  version: "1.2.3",
+  category: "Operations",
+  cms_compatibility: ">=1.2.1",
+  dependencies: [],
+  verification: "verified",
+  artifact_url: "release-fixture-1.2.3.zip",
+};
+const manifest = { schema: "kujo.plugin/v1", key: "release_fixture", version: "1.2.3" };
+const archive = zipSync({ "kujo-plugin.json": strToU8(JSON.stringify(manifest)) });
+const sha256 = createHash("sha256").update(archive).digest("hex");
+const catalog = (packages = [entry]) => ({ schema: "kujo.cms.catalog/v1", packages });
+
+function configure(t, address = catalogUrl) {
+  const priorUrl = process.env.CMS_EXTENSION_CATALOG_URL;
+  const priorFetch = globalThis.fetch;
+  process.env.CMS_EXTENSION_CATALOG_URL = address;
+  t.after(() => {
+    globalThis.fetch = priorFetch;
+    if (priorUrl === undefined) delete process.env.CMS_EXTENSION_CATALOG_URL;
+    else process.env.CMS_EXTENSION_CATALOG_URL = priorUrl;
+  });
+}
+
+function studioRequest(path, { session = "extension-manager", origin = "https://studio.example.test", ...options } = {}) {
+  return new Request(studioUrl + path, {
+    ...options,
+    headers: { Origin: origin, Cookie: `kujo_cms_session=${session}` },
+  });
+}
+
+function sessionEnvelope(canManage) {
+  return Response.json({ ok: true, data: { authenticated: true, user: {
+    id: 1, email: "fixture@example.test", role_key: "administrator", status: "active",
+    name: "Fixture", social_json: "{}", capabilities: canManage ? ["manage_extensions"] : ["view_content"],
+  } } });
+}
+
+test("projects public catalog metadata and reads only the configured endpoint", async (t) => {
+  configure(t);
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url.href, catalogUrl);
+    assert.equal(options.redirect, "manual");
+    assert.ok(options.signal instanceof AbortSignal);
+    assert.deepEqual(options.headers, { Accept: "application/json" });
+    return Response.json(catalog([{ ...entry, secret_field: "omitted", sha256 }]));
+  };
+  const result = await loadFirstPartyCatalog();
+  assert.equal(result.status, "ready");
+  assert.equal(result.packages[0].artifact_url, "https://catalog.example.test/releases/release-fixture-1.2.3.zip");
+  assert.equal(result.packages[0].sha256, sha256);
+  assert.ok(!Object.hasOwn(result.packages[0], "secret_field"));
+});
+
+test("rejects redirects, unsafe URLs, duplicate releases, and oversized catalog data", async (t) => {
+  configure(t);
+  const responses = [
+    () => Response.redirect("https://other.example.test/catalog.json"),
+    () => Response.json(catalog([{ ...entry, demo_url: "javascript:1" }])),
+    () => Response.json(catalog([entry, entry])),
+    () => new Response(" ".repeat(1024 * 1024 + 1), { headers: { "content-type": "application/json" } }),
+  ];
+  for (const response of responses) {
+    let calls = 0;
+    globalThis.fetch = async () => { calls += 1; return response(); };
+    assert.deepEqual(await loadFirstPartyCatalog(), { status: "unavailable", packages: [] });
+    assert.equal(calls, 1);
+  }
+});
+
+test("catalog browsing requires a same-origin extension manager session", async (t) => {
+  configure(t);
+  let catalogReads = 0;
+  globalThis.fetch = async (url, options) => {
+    if (url.pathname === "/v1/auth/me") return sessionEnvelope(options.headers.get("X-CMS-Session") === "extension-manager");
+    assert.equal(url.href, catalogUrl);
+    catalogReads += 1;
+    return Response.json(catalog());
+  };
+  assert.equal((await GET(studioRequest("?view=available", { session: "" }))).status, 401);
+  assert.equal((await GET(studioRequest("?view=available", { session: "viewer" }))).status, 403);
+  assert.equal((await GET(studioRequest("?view=available", { origin: "https://foreign.example.test" }))).status, 403);
+  assert.equal(catalogReads, 0);
+  const response = await GET(studioRequest("?view=available"));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
+  assert.equal((await response.json()).data.status, "ready");
+  assert.equal(catalogReads, 1);
+});
+
+test("catalog ZIP install admits only matching release identity and bytes", async (t) => {
+  configure(t);
+  let catalogReads = 0;
+  let uploads = 0;
+  let digest = "0".repeat(64);
+  globalThis.fetch = async (url, options) => {
+    if (url.pathname === "/v1/auth/me") return sessionEnvelope(true);
+    if (url.href === catalogUrl) {
+      catalogReads += 1;
+      return Response.json(catalog([{ ...entry, sha256: digest }]));
+    }
+    assert.equal(url.pathname, "/v1/extensions/packages/upload");
+    uploads += 1;
+    const body = JSON.parse(options.body);
+    assert.deepEqual(Buffer.from(body.data_base64, "base64"), Buffer.from(archive));
+    assert.equal(body.activate, false);
+    assert.equal(body.expected_kind, "plugin");
+    assert.equal(body.expected_sha256, sha256);
+    return Response.json({ ok: true, data: { kind: "plugin", package: { sha256 } } });
+  };
+  function upload(version) {
+    const body = new FormData();
+    body.set("kind", "plugin");
+    body.set("catalogKey", entry.key);
+    body.set("catalogVersion", version);
+    body.set("package", new File([archive], "release-fixture.zip"));
+    return POST(studioRequest("", { method: "POST", body }));
+  }
+  assert.equal((await upload("9.9.9")).status, 400);
+  assert.equal(catalogReads, 0);
+  assert.equal((await upload(entry.version)).status, 400);
+  assert.equal(uploads, 0);
+  digest = sha256;
+  const response = await upload(entry.version);
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).data.package.sha256, sha256);
+  assert.equal(uploads, 1);
+});

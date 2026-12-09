@@ -82,3 +82,4 @@ CMS_TEST_BUILD_SECRET="${CMS_TEST_BUILD_SECRET}" node --test tests/build-binding
 node --import ./tests/register-cloudflare-loader.mjs --test tests/rendered-html.test.mjs
 env -u CMS_STUDIO_ALLOW_PASSWORD_LOGIN -u CMS_STUDIO_ALLOW_DEMO_USERS node --import tsx --test tests/auth-boundaries.test.mjs
 env -u CMS_STUDIO_ALLOW_PASSWORD_LOGIN -u CMS_STUDIO_ALLOW_DEMO_USERS node --import tsx --test tests/unit-boundaries.test.mjs
+env -u CMS_STUDIO_ALLOW_PASSWORD_LOGIN -u CMS_STUDIO_ALLOW_DEMO_USERS node --import tsx --test tests/first-party-catalog.test.mjs

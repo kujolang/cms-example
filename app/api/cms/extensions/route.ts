@@ -1,6 +1,7 @@
 import { HttpBodyError, mediaType, readForm, readJsonObject } from "../../../../lib/http-body";
 import { authenticateStudioRequest, hasCapability } from "../../../../lib/cms-auth";
 import { inspectExtensionPackage, MAX_ARCHIVE } from "../../../../lib/extension-package";
+import { loadFirstPartyCatalog } from "../../../../lib/first-party-catalog";
 import { cmsServerRequest } from "../../../../lib/cms-server-client";
 
 function reply(data: unknown, status = 200) {
@@ -33,6 +34,7 @@ async function authorize(request: Request) {
 export async function GET(request: Request) {
   const auth = await authorize(request);
   if ("response" in auth) return auth.response;
+  if (new URL(request.url).searchParams.get("view") === "available") return reply(await loadFirstPartyCatalog());
   try {
     const [catalog, contracts] = await Promise.all([
       cmsRequest("/v1/extensions/manage"),
@@ -56,8 +58,31 @@ export async function POST(request: Request) {
       const inspected = await inspectExtensionPackage(file);
       const requestedKind = String(form.get("kind") ?? "");
       if (requestedKind && requestedKind !== inspected.kind) return reply(`This ZIP contains a ${inspected.kind} manifest, not a ${requestedKind} manifest.`, 400);
+      const catalogKey = form.get("catalogKey");
+      const catalogVersion = form.get("catalogVersion");
+      const selectedCatalogRelease = catalogKey !== null || catalogVersion !== null;
+      if (selectedCatalogRelease) {
+        if (catalogKey !== inspected.manifest.key || catalogVersion !== inspected.manifest.version) {
+          return reply("The ZIP manifest does not match the selected catalog release.", 400);
+        }
+        const catalog = await loadFirstPartyCatalog();
+        if (catalog.status !== "ready") return reply("The catalog could not be reached to verify this ZIP.", 503);
+        const release = catalog.packages.find((entry) =>
+          entry.kind === inspected.kind && entry.key === catalogKey && entry.version === catalogVersion,
+        );
+        if (release?.verification !== "verified" || release.sha256 !== inspected.package.sha256 || !release.artifact_url) {
+          return reply("The ZIP digest does not match a verified catalog release.", 400);
+        }
+      }
       const activate = String(form.get("activate") ?? "false") === "true";
-      const installed = await cmsRequest<{ kind: "theme" | "plugin"; package: unknown }>("/v1/extensions/packages/upload", { method: "POST", body: JSON.stringify({ data_base64: bytesToBase64(inspected.bytes), activate }) });
+      const installed = await cmsRequest<{ kind: "theme" | "plugin"; package: unknown }>("/v1/extensions/packages/upload", {
+        method: "POST",
+        body: JSON.stringify({
+          data_base64: bytesToBase64(inspected.bytes),
+          activate,
+          ...(selectedCatalogRelease && { expected_kind: inspected.kind, expected_sha256: inspected.package.sha256 }),
+        }),
+      });
       if (installed.kind !== inspected.kind) throw new Error("CMS package verification returned a different extension type.");
       return reply({ installed, kind: installed.kind, package: installed.package }, 201);
     }

@@ -43,10 +43,11 @@ function studioRequest(path, { session = "extension-manager", origin = "https://
   });
 }
 
-function sessionEnvelope(canManage) {
+function sessionEnvelope(canManage, permissions = canManage ? ["cms.read", "admin.*"] : ["cms.read"]) {
   return Response.json({ ok: true, data: { authenticated: true, user: {
     id: 1, email: "fixture@example.test", role_key: "administrator", status: "active",
     name: "Fixture", social_json: "{}", capabilities: canManage ? ["manage_extensions"] : ["view_content"],
+    permissions,
   } } });
 }
 
@@ -116,6 +117,8 @@ test("catalog ZIP install admits only matching release identity and bytes", asyn
       return Response.json(catalog([{ ...entry, sha256: digest }]));
     }
     assert.equal(url.pathname, "/v1/extensions/packages/upload");
+    assert.equal(options.headers.get("X-CMS-Session"), "extension-manager");
+    assert.equal(options.headers.get("Authorization"), null);
     uploads += 1;
     const body = JSON.parse(options.body);
     assert.deepEqual(Buffer.from(body.data_base64, "base64"), Buffer.from(archive));
@@ -185,4 +188,56 @@ test("runtime check admits only an active installed plugin's connector keys", as
     { key: "release_fixture-busy", label: "Unavailable", status: "unavailable" },
   ]);
   assert.deepEqual(probes, ["/v1/ai/connectors/release_fixture-ready/health", "/v1/ai/connectors/release_fixture-busy/health"]);
+});
+
+test("extension writes require kind-specific native permission and forward the validated session", async (t) => {
+  configure(t);
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    const session = options.headers.get("X-CMS-Session");
+    if (url.pathname === "/v1/auth/me") {
+      const permissions = {
+        "theme-manager": ["cms.read", "admin.settings"],
+        "plugin-manager": ["cms.read", "admin.plugins"],
+        "no-read-manager": ["admin.plugins"],
+      };
+      return sessionEnvelope(true, permissions[session]);
+    }
+    assert.equal(options.headers.get("Authorization"), null);
+    calls.push([url.pathname, options.method, session]);
+    if (url.pathname === "/v1/extensions/packages/upload") {
+      const upload = JSON.parse(options.body);
+      assert.equal(upload.expected_kind, "plugin");
+      assert.equal(upload.expected_sha256, undefined);
+      return Response.json({ ok: true, data: { kind: "plugin" } });
+    }
+    return Response.json({ ok: true, data: {} });
+  };
+  function upload(session, kind) {
+    const body = new FormData();
+    if (kind) body.set("kind", kind);
+    body.set("package", new File([archive], "release-fixture.zip"));
+    return POST(studioRequest("", { method: "POST", body, session }));
+  }
+  function action(action, session) {
+    return POST(new Request(studioUrl, {
+      method: "POST",
+      headers: { Cookie: `kujo_cms_session=${session}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ action, id: 4, status: "active" }),
+    }));
+  }
+  assert.equal((await upload("theme-manager")).status, 403);
+  assert.equal((await upload("theme-manager", "theme")).status, 400);
+  assert.equal((await upload("no-read-manager")).status, 403);
+  assert.equal((await action("activateTheme", "plugin-manager")).status, 403);
+  assert.equal((await action("setPluginStatus", "theme-manager")).status, 403);
+  assert.deepEqual(calls, []);
+  assert.equal((await upload("plugin-manager")).status, 201);
+  assert.equal((await action("activateTheme", "theme-manager")).status, 200);
+  assert.equal((await action("setPluginStatus", "plugin-manager")).status, 200);
+  assert.deepEqual(calls, [
+    ["/v1/extensions/packages/upload", "POST", "plugin-manager"],
+    ["/v1/themes/4/activate", "POST", "theme-manager"],
+    ["/v1/plugins/4", "PATCH", "plugin-manager"],
+  ]);
 });

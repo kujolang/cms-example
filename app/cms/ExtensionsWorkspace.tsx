@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   IconCheck,
   IconDownload,
@@ -16,10 +16,10 @@ import ExtensionCatalog from "./ExtensionCatalog";
 import type { AvailableCatalog, CatalogEntry } from "../../lib/first-party-catalog";
 import type { ExtensionData, ExtensionRuntimeCheck, InstalledExtension } from "../../lib/cms-studio-data";
 
-type Kind = "theme" | "plugin";
+import type { ExtensionSettings, SettingValue, SettingsField, SettingsKind as Kind } from "../../lib/extension-settings";
 
-async function extensionRequest<T>(options?: RequestInit, view?: "available") {
-  const response = await fetch(view === "available" ? "/api/cms/extensions?view=available" : "/api/cms/extensions", options);
+async function extensionRequest<T>(options?: RequestInit, query?: URLSearchParams) {
+  const response = await fetch(query ? `/api/cms/extensions?${query}` : "/api/cms/extensions", options);
   const payload = await response.json() as { ok: boolean; data?: T; error?: string };
   if (response.status === 401) {
     window.location.assign(`/cms/login?returnTo=${encodeURIComponent(window.location.pathname)}`);
@@ -30,12 +30,114 @@ async function extensionRequest<T>(options?: RequestInit, view?: "available") {
 }
 
 function loadAvailable(signal: AbortSignal) {
-  return extensionRequest<AvailableCatalog>({ signal }, "available");
+  return extensionRequest<AvailableCatalog>({ signal }, new URLSearchParams({ view: "available" }));
 }
 
 function formatBytes(value = 0) {
   if (!value) return "Manifest install";
   return value < 1024 * 1024 ? `${Math.ceil(value / 1024)} KB package` : `${(value / 1024 / 1024).toFixed(1)} MB package`;
+}
+
+function settingsValue(field: SettingsField, value: string): SettingValue | undefined {
+  if (field.choices) return field.choices.find((choice) => String(choice) === value);
+  if (field.type === "string") return value;
+  if (field.type === "boolean") return value === "" ? undefined : value === "true";
+  if (!value.trim()) return undefined;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : undefined;
+}
+
+function SettingsInput({ field, value, onChange }: { field: SettingsField; value: string | undefined; onChange: (value: string) => void }) {
+  if (field.choices || field.type === "boolean") {
+    const choices = field.choices ?? [true, false];
+    const selected = choices.findIndex((choice) => String(choice) === value);
+    return <select value={selected < 0 ? "" : selected} onChange={(event) => onChange(String(choices[Number(event.target.value)]))}>
+      <option value="" disabled>Choose a value</option>
+      {choices.map((choice, index) => <option key={index} value={index}>{typeof choice === "boolean" ? (choice ? "Yes" : "No") : String(choice) || "Empty string"}</option>)}
+    </select>;
+  }
+  if (field.type === "string") return <input type="text" maxLength={field.maxLength ?? 1024} value={value ?? ""} onChange={(event) => onChange(event.target.value)} />;
+  return <input type="number" step={field.type === "integer" ? 1 : "any"} min={field.min} max={field.max} value={value ?? ""} onChange={(event) => onChange(event.target.value)} />;
+}
+
+function ExtensionSettingsPanel({ kind, id, name }: { kind: Kind; id: number; name: string }) {
+  const [open, setOpen] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [snapshot, setSnapshot] = useState<ExtensionSettings | null>(null);
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [feedback, setFeedback] = useState("");
+
+  const toggle = async () => {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    setOpen(true);
+    setSnapshot(null);
+    setDraft({});
+    setFeedback("");
+    setWorking(true);
+    try {
+      setSnapshot(await extensionRequest<ExtensionSettings>(undefined, new URLSearchParams({ view: "settings", kind, id: String(id) })));
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : "Unable to load extension settings.");
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!snapshot || working) return;
+    const settings: Record<string, SettingValue> = {};
+    for (const field of snapshot.fields) {
+      if (!Object.hasOwn(draft, field.key)) continue;
+      const value = settingsValue(field, draft[field.key]);
+      if (value === undefined) {
+        setFeedback(`Choose a value for ${field.label}.`);
+        return;
+      }
+      if (snapshot.values[field.key] !== value) settings[field.key] = value;
+    }
+    if (!Object.keys(settings).length) {
+      setFeedback("No settings changed.");
+      return;
+    }
+    setWorking(true);
+    setFeedback("");
+    try {
+      setSnapshot(await extensionRequest<ExtensionSettings>({
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "saveSettings", kind, id, expected_revision: snapshot.revision, settings }),
+      }));
+      setDraft({});
+      setFeedback("Settings saved.");
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : "Unable to save extension settings.");
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  const panelId = `${kind}-settings-${id}`;
+  return <div className="extension-settings">
+    <button type="button" className="button button-small button-secondary" aria-controls={panelId} aria-expanded={open} aria-label={`${open ? "Close settings" : "Settings"} for ${name}`} disabled={working} onClick={() => void toggle()}>
+      {open ? "Close settings" : "Settings"}
+    </button>
+    <div id={panelId} hidden={!open}>
+      {working && !snapshot && <p role="status">Loading settings…</p>}
+      {snapshot && (snapshot.fields.length > 0 ? <form onSubmit={save} aria-label={`Settings for ${name}`}>
+        <fieldset disabled={working}>
+          {snapshot.fields.map((field) => <label key={field.key}>{field.label}<SettingsInput field={field}
+            value={Object.hasOwn(draft, field.key) ? draft[field.key] : Object.hasOwn(snapshot.values, field.key) ? String(snapshot.values[field.key]) : undefined}
+            onChange={(value) => setDraft((current) => ({ ...current, [field.key]: value }))} /></label>)}
+          <button className="button button-small" disabled={Object.keys(draft).length === 0} type="submit">{working ? "Saving…" : "Save settings"}</button>
+        </fieldset>
+      </form> : <p>No editable settings are declared.</p>)}
+      {feedback && <p role="status">{feedback}</p>}
+    </div>
+  </div>;
 }
 
 export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData }: { kind: Kind; refreshKey?: number; initialData: ExtensionData | null }) {
@@ -183,6 +285,7 @@ export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData 
                 {canCheck && <button type="button" className="button button-small button-quiet" disabled={working} onClick={() => void checkRuntime(item.id)}>Check runtime</button>}
                 {repository && <a className="button button-small button-quiet" href={repository} target="_blank" rel="noreferrer"><IconExternalLink size={16} /><span>Source</span></a>}
               </div>
+              <ExtensionSettingsPanel kind={kind} id={item.id} name={item.manifest.name} />
               {canCheck && check && <div role="status">
                 {check.connectors.length ? <ul>{check.connectors.map(connector => <li key={connector.key}>{connector.label} · {connector.status}</li>)}</ul> : "No runtime connectors are registered."}
               </div>}

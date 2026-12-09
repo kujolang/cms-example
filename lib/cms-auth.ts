@@ -93,7 +93,13 @@ export function studioUserFromRecord(record: CmsUserRecord, source: StudioUser["
   };
 }
 
-type IdentityUser = CmsUserRecord & { role_name: string; capabilities: CmsCapability[] };
+type IdentityUser = CmsUserRecord & { role_name: string; capabilities: CmsCapability[]; permissions?: string[] };
+type StudioIdentity = { user: StudioUser; session: string; permissions: string[] };
+
+export function hasNativePermission(identity: StudioIdentity, required: string) {
+  return identity.permissions.some((permission) => typeof permission === "string" &&
+    (permission === "*" || permission === required || (permission.endsWith(".*") && required.startsWith(permission.slice(0, -1)))));
+}
 
 function studioUserFromIdentity(record: IdentityUser, source: StudioUser["source"] = "cms"): StudioUser {
   return { ...studioUserFromRecord(record, source), role: (ROLE_NAMES[record.role_key] ?? record.role_name ?? "Subscriber") as StudioRole, capabilities: record.capabilities };
@@ -113,12 +119,12 @@ function cookieValue(request: Request, name: string) {
   return cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${name}=`))?.slice(name.length + 1) ?? "";
 }
 
-async function sessionUser(request: Request): Promise<StudioUser | null> {
+async function sessionIdentity(request: Request): Promise<StudioIdentity | null> {
   const token = cookieValue(request, CMS_SESSION_COOKIE);
   if (!token) return null;
   try {
     const result = await identityRequest<{ authenticated: true; user: IdentityUser }>("/v1/auth/me", {}, token);
-    return studioUserFromIdentity(result.user);
+    return { user: studioUserFromIdentity(result.user), session: token, permissions: Array.isArray(result.user.permissions) ? result.user.permissions : [] };
   } catch {
     return null;
   }
@@ -142,7 +148,7 @@ export async function trustedPlatformIngress(request: Request) {
   return difference === 0;
 }
 
-async function platformUser(request: Request): Promise<StudioUser | null> {
+async function platformIdentity(request: Request): Promise<StudioIdentity | null> {
   const id = request.headers.get("oai-authenticated-user-id");
   const email = request.headers.get("oai-authenticated-user-email")?.toLowerCase();
   if (!id || id.length > 256 || !email || email.length > 254 || !(await trustedPlatformIngress(request))) return null;
@@ -161,12 +167,20 @@ async function platformUser(request: Request): Promise<StudioUser | null> {
   if (record.status !== "active") return null;
   try {
     const result = await identityRequest<{ authenticated: boolean; user: IdentityUser }>("/v1/auth/providers/resolve", { method: "POST", body: JSON.stringify({ provider: "platform", provider_subject: id, user_id: record.id }) });
-    return result.authenticated ? studioUserFromIdentity(result.user, "platform") : null;
+    return result.authenticated ? {
+      user: studioUserFromIdentity(result.user, "platform"),
+      session: "",
+      permissions: Array.isArray(result.user.permissions) ? result.user.permissions : [],
+    } : null;
   } catch { return null; }
 }
 
+export async function authenticateStudioIdentity(request: Request) {
+  return await platformIdentity(request) ?? await sessionIdentity(request);
+}
+
 export async function authenticateStudioRequest(request: Request) {
-  return await platformUser(request) ?? await sessionUser(request);
+  return (await authenticateStudioIdentity(request))?.user ?? null;
 }
 
 export async function revokeStudioSession(request: Request) {

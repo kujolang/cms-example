@@ -154,7 +154,7 @@ export async function POST(request: Request) {
           activate,
           expected_kind: inspected.kind,
           ...((selectedCatalogRelease || replacement) && { expected_sha256: inspected.package.sha256 }),
-          ...(replacement && { replacement }),
+          ...(replacement ? { replacement } : inspected.kind === "plugin" ? { install_only: true } : {}),
         }),
       });
       if (installed.kind !== inspected.kind) throw new Error("CMS package verification returned a different extension type.");

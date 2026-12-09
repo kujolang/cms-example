@@ -213,5 +213,13 @@ test("replacement binds the installed plugin, pinned ZIP and approved revision t
     });
     upstreamStatus = 502;
     assert.equal((await POST(upload())).status, 502);
+    upstreamStatus = 409;
+    const plain = new FormData();
+    plain.set("package", new File([bytes], "fixture.zip"));
+    plain.set("kind", "plugin");
+    assert.equal((await POST(new Request("https://studio.example.test/api/cms/extensions", {
+      method: "POST", headers: { Origin: "https://studio.example.test", Cookie: `kujo_cms_session=${session}` }, body: plain,
+    }))).status, 409);
+    assert.equal(JSON.parse(calls.at(-1).body).install_only, true);
   } finally { upstreamStatus = 200; calls.length = 0; permissions = ["admin.*"]; }
 });

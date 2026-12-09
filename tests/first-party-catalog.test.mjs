@@ -17,12 +17,13 @@ const entry = {
   cms_compatibility: ">=1.2.1",
   dependencies: [],
   verification: "verified",
+  updated_at: "2026-12-09",
   artifact_url: "release-fixture-1.2.3.zip",
 };
 const manifest = { schema: "kujo.plugin/v1", key: "release_fixture", version: "1.2.3" };
 const archive = zipSync({ "kujo-plugin.json": strToU8(JSON.stringify(manifest)) });
 const sha256 = createHash("sha256").update(archive).digest("hex");
-const catalog = (packages = [entry]) => ({ schema: "kujo.cms.catalog/v1", packages });
+const catalog = (packages = [{ ...entry, sha256 }]) => ({ schema: "kujo.cms.catalog/v1", packages });
 
 function configure(t, address = catalogUrl) {
   const priorUrl = process.env.CMS_EXTENSION_CATALOG_URL;
@@ -65,12 +66,14 @@ test("projects public catalog metadata and reads only the configured endpoint", 
   assert.ok(!Object.hasOwn(result.packages[0], "secret_field"));
 });
 
-test("rejects redirects, unsafe URLs, duplicate releases, and oversized catalog data", async (t) => {
+test("rejects invalid URLs, releases, and oversized catalog data", async (t) => {
   configure(t);
   const responses = [
     () => Response.redirect("https://other.example.test/catalog.json"),
-    () => Response.json(catalog([{ ...entry, demo_url: "javascript:1" }])),
-    () => Response.json(catalog([entry, entry])),
+    () => Response.json(catalog([{ ...entry, sha256, demo_url: "javascript:1" }])),
+    () => Response.json(catalog([{ ...entry, sha256 }, { ...entry, sha256 }])),
+    () => Response.json(catalog([{ ...entry, sha256, artifact_url: "/releases/latest/fixture.zip" }])),
+    () => Response.json(catalog([entry])),
     () => new Response(" ".repeat(1024 * 1024 + 1), { headers: { "content-type": "application/json" } }),
   ];
   for (const response of responses) {

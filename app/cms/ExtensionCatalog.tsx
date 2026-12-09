@@ -93,9 +93,9 @@ export default function ExtensionCatalog({
                 {update && <span>Update available</span>}
               </div>
               <dl className="extension-catalog-meta">
-                {entry.cms_compatibility && <div><dt>CMS compatibility</dt><dd>{entry.cms_compatibility}</dd></div>}
+                <div><dt>CMS compatibility</dt><dd>{entry.cms_compatibility}</dd></div>
                 {entry.dependencies.length > 0 && <div><dt>Dependencies</dt><dd>{entry.dependencies.join(", ")}</dd></div>}
-                {entry.updated_at && <div><dt>Updated</dt><dd><time dateTime={entry.updated_at}>{entry.updated_at}</time></dd></div>}
+                <div><dt>Updated</dt><dd><time dateTime={entry.updated_at}>{entry.updated_at}</time></dd></div>
                 {entry.sha256 && <div><dt>SHA-256</dt><dd><code>{entry.sha256}</code></dd></div>}
               </dl>
               <div className="extension-card-actions">

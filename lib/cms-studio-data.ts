@@ -1,6 +1,7 @@
 import { hasCapability, studioUsersFor, type CmsCapability, type StudioUser } from "./cms-auth";
 import { getRegistrationSettings, getSocialSharingSettings, listCmsRoles } from "./cms-user-store";
 import { cmsServerRequest } from "./cms-server-client";
+import { localizationWorkspaceAvailable, localizationWorkspacePath } from "./localization-workspace";
 const inFlightReads = new Map<string, Promise<unknown>>();
 const waitingReaders: Array<() => void> = [];
 let activeReaders = 0;
@@ -113,7 +114,7 @@ const needsAuthors = new Set<StudioView>(["new", "edit"]);
 const needsUsers = new Set<StudioView>(["users", "userNew", "userEdit"]);
 
 export async function loadStudioData(request: Request, currentUser: StudioUser, view: StudioView = "dashboard"): Promise<StudioData> {
-  const [entries, contentTypes, taxonomies, media, navigation, configuredUsers, rolesAndRegistration, socialSharing, seoReport, ai, extensions] = await Promise.all([
+  const [entries, contentTypes, taxonomies, media, navigation, configuredUsers, rolesAndRegistration, socialSharing, seoReport, ai, extensions, localizationWorkspace] = await Promise.all([
     needsEntries.has(view) ? cmsStudioRequest<{ items: Entry[] }>("/v1/entries?include=terms&limit=200&sort_by=updated_at&sort_dir=desc") : null,
     needsModels.has(view) ? cmsStudioRequest<{ items: ContentType[] }>("/v1/content-types?limit=200&sort_by=type_key&sort_dir=asc") : null,
     needsTaxonomies.has(view) ? loadTaxonomies() : null,
@@ -134,7 +135,14 @@ export async function loadStudioData(request: Request, currentUser: StudioUser, 
       cmsStudioRequest<ExtensionData["catalog"]>("/v1/extensions/manage"),
       cmsStudioRequest<ExtensionData["contracts"]>("/v1/extensions/contracts"),
     ]) : null,
+    hasCapability(currentUser, "edit_content") && hasCapability(currentUser, "publish_content")
+      ? localizationWorkspaceAvailable(request).catch(() => false) : false,
   ]);
+  const contributions = navigation.items.filter(item => item.href !== localizationWorkspacePath);
+  if (localizationWorkspace) contributions.push({
+    key: "translation-status", label: "Translation Status", href: localizationWorkspacePath,
+    order: 350, capability: "view_content", source: "plugin", source_key: "localization",
+  });
   const users = configuredUsers ?? [];
   return {
     entries: entries?.items ?? [],
@@ -147,7 +155,7 @@ export async function loadStudioData(request: Request, currentUser: StudioUser, 
     roles: rolesAndRegistration?.[0] ?? [],
     registration: rolesAndRegistration?.[1] ?? null,
     socialSharing,
-    navigation: navigation.items,
+    navigation: contributions,
     seoReport,
     ai: ai ? { abilities: ai[0], connectors: ai[1], mcp: ai[2], webmcp: ai[3], extensions: ai[4] } : null,
     extensions: extensions ? extensionLibrary(...extensions) : null,

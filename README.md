@@ -187,6 +187,22 @@ Run `CMS_REPO=/path/to/cms node --test tests/blueprint-operator.test.mjs` agains
 a CMS checkout containing the blueprint runtime to exercise native preview and
 apply, including stale and conflicting previews.
 
+### Translation Status
+
+Set `CMS_LOCALIZATION_OPERATOR_URL` to the trusted Localization connector
+origin for the same CMS. Put it behind authorized ingress for non-loopback
+deployments. Studio adds **Translation Status** to the sidebar for eligible
+CMS session holders when the active Localization package advertises editorial
+status. Select the CMS content type and the translation group key shared by
+its variants to review each locale's status. The view uses each editor's
+native CMS permission and does not manage or publish the underlying entries.
+
+Run the native fixture after building the pinned Localization ZIP:
+
+```sh
+CMS_REPO=/path/to/cms node --import tsx --test tests/localization-workspace.test.mjs
+```
+
 ## Validate
 
 ```bash

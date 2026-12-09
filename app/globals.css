@@ -590,7 +590,7 @@ input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visib
 .extension-library-head h2 { margin: 0; font-size: 1.25rem; }
 .extension-filters { display: flex; flex-wrap: wrap; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
 .extension-filters label { display: grid; flex: 1 1 170px; gap: 5px; color: var(--ink); font-size: .82rem; font-weight: 650; }
-.extension-filters input, .extension-filters select { width: 100%; min-width: 0; padding: 9px 10px; color: var(--ink); background: white; border: 1px solid #87958b; font: inherit; font-weight: 400; }
+.extension-filters :is(input, select), .extension-settings :is(input, select) { width: 100%; min-width: 0; padding: 9px 10px; color: var(--ink); background: white; border: 1px solid #87958b; font: inherit; font-weight: 400; }
 .extension-library-status { margin: 0; padding: 14px 20px; color: var(--muted); font-size: .85rem; }
 .extension-count { color: var(--muted); font: .72rem monospace; text-transform: uppercase; }
 .extension-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -621,6 +621,12 @@ input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visib
 .extension-card-body > small { display: block; margin-top: 14px; color: #6f7a72; }
 .extension-card-body > small a { color: #425c4a; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
 .extension-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.extension-settings { margin-top: 12px; }
+.extension-settings fieldset { display: grid; gap: 12px; margin: 12px 0 0; padding: 0; border: 0; }
+.extension-settings fieldset label { display: grid; gap: 5px; font-size: .85rem; font-weight: 700; }
+.extension-settings fieldset button { justify-self: start; }
+.extension-settings p { font-size: .85rem; color: var(--muted); }
+
 .button-quiet { color: var(--ink); border-color: var(--line) !important; background: white; }
 .button-quiet:hover, .button-quiet:hover svg { color: white; }
 .extensions-empty { grid-column: 1 / -1; display: grid; justify-items: center; padding: 70px 24px; color: var(--muted); text-align: center; }

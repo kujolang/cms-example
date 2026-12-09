@@ -140,6 +140,15 @@ JSON and does not follow redirects, send CMS credentials, or download ZIP
 artifacts. The browser opens artifact and demo links as explicit user actions.
 When hosting Studio, supply the catalog URL as a runtime binding.
 
+### Theme and plugin settings
+
+In **Installed**, open **Settings** for a theme or plugin, edit the admitted
+scalar fields, and choose **Save settings**. CMS validates each change against
+the package schema. If another operator saves first, reopen **Settings** to
+load the latest revision. The editor requires the CMS extension settings
+endpoints and the corresponding CMS permission (`admin.settings` for themes
+or `admin.plugins` for plugins).
+
 ## Validate
 
 ```bash

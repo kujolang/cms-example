@@ -7,6 +7,12 @@ const MAX_CMS_RESPONSE_BYTES = 32 * 1024 * 1024;
 
 type CmsEnvelope<T> = { ok: boolean; data?: T; error?: { message?: string } };
 
+export class CmsResponseError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 export type CmsRequestOptions = RequestInit & { session?: string };
 
 function cmsBaseUrl() {
@@ -60,7 +66,7 @@ export async function cmsServerRequest<T>(pathname: string, options: CmsRequestO
   const response = await fetchCms(pathname, { ...requestOptions, headers });
   const payload = await readCmsResponse<CmsEnvelope<T>>(response);
   if (!response.ok || !payload?.ok || payload.data === undefined) {
-    throw new Error(payload?.error?.message ?? `CMS request failed with ${response.status}.`);
+    throw new CmsResponseError(payload?.error?.message ?? `CMS request failed with ${response.status}.`, response.status);
   }
   return payload.data;
 }

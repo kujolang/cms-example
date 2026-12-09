@@ -26,6 +26,38 @@ export type AiControlPlane = { abilities: { items: Ability[]; count: number }; c
 export type ExtensionManifest = { key: string; name: string; version: string; description?: string; author?: { name?: string; url?: string }; distribution?: { repository?: string; homepage?: string }; admin?: { icon?: string }; supports?: string[]; capabilities?: string[]; runtime?: string };
 export type InstalledExtension = { id: number; status: "active" | "inactive"; manifest: ExtensionManifest; package?: { filename?: string; size_bytes?: number; sha256?: string } | null; updated_at?: string | number };
 export type ExtensionData = { catalog: { themes: InstalledExtension[]; plugins: InstalledExtension[]; counts: { themes: number; plugins: number } }; contracts: { package?: { max_archive_bytes?: number; max_files?: number } } };
+export function extensionPackageReceipt(receipt: InstalledExtension["package"]) {
+  if (!receipt) return null;
+  const { filename, size_bytes, sha256 } = receipt;
+  return { filename, size_bytes, sha256 };
+}
+
+function extensionCardRecord({ id, status, manifest, package: receipt }: InstalledExtension): InstalledExtension {
+  const { key, name, version, description, author, distribution, admin, supports, capabilities, runtime } = manifest;
+  return {
+    id, status,
+    manifest: {
+      key, name, version, description, supports, capabilities, runtime,
+      ...(author && { author: { name: author.name, url: author.url } }),
+      ...(distribution && { distribution: { repository: distribution.repository, homepage: distribution.homepage } }),
+      ...(admin && { admin: { icon: admin.icon } }),
+    },
+    package: extensionPackageReceipt(receipt),
+  };
+}
+
+export function extensionLibrary(catalog: ExtensionData["catalog"], contracts: ExtensionData["contracts"]): ExtensionData {
+  const { max_archive_bytes, max_files } = contracts.package ?? {};
+  return {
+    catalog: {
+      themes: catalog.themes.map(extensionCardRecord),
+      plugins: catalog.plugins.map(extensionCardRecord),
+      counts: { themes: catalog.counts.themes, plugins: catalog.counts.plugins },
+    },
+    contracts: { package: { max_archive_bytes, max_files } },
+  };
+}
+
 export type ExtensionRuntimeCheck = { connectors: Array<{ key: string; label: string; status: "healthy" | "unavailable" | "disabled" }> };
 
 export type StudioData = {
@@ -118,7 +150,7 @@ export async function loadStudioData(request: Request, currentUser: StudioUser, 
     navigation: navigation.items,
     seoReport,
     ai: ai ? { abilities: ai[0], connectors: ai[1], mcp: ai[2], webmcp: ai[3], extensions: ai[4] } : null,
-    extensions: extensions ? { catalog: extensions[0], contracts: extensions[1] } : null,
+    extensions: extensions ? extensionLibrary(...extensions) : null,
   };
 }
 

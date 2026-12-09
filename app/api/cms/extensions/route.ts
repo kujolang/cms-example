@@ -4,7 +4,7 @@ import { inspectExtensionPackage, MAX_ARCHIVE } from "../../../../lib/extension-
 import { loadFirstPartyCatalog } from "../../../../lib/first-party-catalog";
 import { cmsServerRequest, CmsResponseError, type CmsRequestOptions } from "../../../../lib/cms-server-client";
 import { extensionSettingsPath, readExtensionSettings, settingsUpdate } from "../../../../lib/extension-settings";
-import type { Connector, ExtensionData, ExtensionRuntimeCheck } from "../../../../lib/cms-studio-data";
+import { extensionLibrary, extensionPackageReceipt, type Connector, type ExtensionData, type ExtensionRuntimeCheck, type InstalledExtension } from "../../../../lib/cms-studio-data";
 
 function reply(data: unknown, status = 200) {
   return Response.json({ ok: status < 400, data: status < 400 ? data : undefined, error: status >= 400 ? String(data) : undefined }, { status, headers: { "Cache-Control": "no-store" } });
@@ -65,12 +65,12 @@ export async function GET(request: Request) {
   }
   try {
     const [catalog, contracts] = await Promise.all([
-      cmsRequest("/v1/extensions/manage"),
-      cmsRequest("/v1/extensions/contracts"),
+      cmsRequest<ExtensionData["catalog"]>("/v1/extensions/manage"),
+      cmsRequest<ExtensionData["contracts"]>("/v1/extensions/contracts"),
     ]);
-    return reply({ catalog, contracts });
-  } catch (error) {
-    return reply(error instanceof Error ? error.message : "CMS extensions are unavailable.", 502);
+    return reply(extensionLibrary(catalog, contracts));
+  } catch {
+    return reply("CMS extensions are unavailable.", 502);
   }
 }
 
@@ -107,7 +107,7 @@ export async function POST(request: Request) {
         }
       }
       const activate = String(form.get("activate") ?? "false") === "true";
-      const installed = await cmsRequest<{ kind: "theme" | "plugin"; package: unknown }>("/v1/extensions/packages/upload", {
+      const installed = await cmsRequest<{ kind: "theme" | "plugin"; package?: InstalledExtension["package"] }>("/v1/extensions/packages/upload", {
         method: "POST",
         session: auth.identity.session,
         body: JSON.stringify({
@@ -118,7 +118,7 @@ export async function POST(request: Request) {
         }),
       });
       if (installed.kind !== inspected.kind) throw new Error("CMS package verification returned a different extension type.");
-      return reply({ installed, kind: installed.kind, package: installed.package }, 201);
+      return reply({ kind: installed.kind, package: extensionPackageReceipt(installed.package) }, 201);
     }
 
     const input = await readJsonObject(request, 4 * 1024);
@@ -138,12 +138,14 @@ export async function POST(request: Request) {
     if (!Number.isSafeInteger(id) || id <= 0) return reply("Choose a valid extension.", 400);
     if (input.action === "activateTheme") {
       if (!hasNativePermission(auth.identity, "admin.settings")) return reply("Your account cannot activate themes.", 403);
-      return reply(await cmsRequest(`/v1/themes/${id}/activate`, { method: "POST", session: auth.identity.session }));
+      await cmsRequest(`/v1/themes/${id}/activate`, { method: "POST", session: auth.identity.session });
+      return reply({ id, status: "active" });
     }
     if (input.action === "setPluginStatus") {
       if (!hasNativePermission(auth.identity, "admin.plugins")) return reply("Your account cannot change plugin status.", 403);
       const status = input.status === "active" ? "active" : "inactive";
-      return reply(await cmsRequest(`/v1/plugins/${id}`, { method: "PATCH", session: auth.identity.session, body: JSON.stringify({ status }) }));
+      await cmsRequest(`/v1/plugins/${id}`, { method: "PATCH", session: auth.identity.session, body: JSON.stringify({ status }) });
+      return reply({ id, status });
     }
     if (input.action === "checkPluginRuntime") {
       if (!hasNativePermission(auth.identity, "admin.settings")) return reply("Your account cannot check plugin runtime.", 403);

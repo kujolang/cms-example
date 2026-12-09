@@ -125,7 +125,7 @@ test("catalog ZIP install admits only matching release identity and bytes", asyn
     assert.equal(body.activate, false);
     assert.equal(body.expected_kind, "plugin");
     assert.equal(body.expected_sha256, sha256);
-    return Response.json({ ok: true, data: { kind: "plugin", package: { sha256 } } });
+    return Response.json({ ok: true, data: { kind: "plugin", package: { sha256, storage_path: "server-only" }, extension: { config_json: "server-only" } } });
   };
   function upload(version) {
     const body = new FormData();
@@ -142,7 +142,7 @@ test("catalog ZIP install admits only matching release identity and bytes", asyn
   digest = sha256;
   const response = await upload(entry.version);
   assert.equal(response.status, 201);
-  assert.equal((await response.json()).data.package.sha256, sha256);
+  assert.deepEqual((await response.json()).data, { kind: "plugin", package: { sha256 } });
   assert.equal(uploads, 1);
 });
 
@@ -211,7 +211,7 @@ test("extension writes require kind-specific native permission and forward the v
       assert.equal(upload.expected_sha256, undefined);
       return Response.json({ ok: true, data: { kind: "plugin" } });
     }
-    return Response.json({ ok: true, data: {} });
+    return Response.json({ ok: true, data: { config_json: "server-only" } });
   };
   function upload(session, kind) {
     const body = new FormData();
@@ -233,11 +233,45 @@ test("extension writes require kind-specific native permission and forward the v
   assert.equal((await action("setPluginStatus", "theme-manager")).status, 403);
   assert.deepEqual(calls, []);
   assert.equal((await upload("plugin-manager")).status, 201);
-  assert.equal((await action("activateTheme", "theme-manager")).status, 200);
-  assert.equal((await action("setPluginStatus", "plugin-manager")).status, 200);
+  const activated = await action("activateTheme", "theme-manager");
+  const enabled = await action("setPluginStatus", "plugin-manager");
+  for (const response of [activated, enabled]) {
+    assert.equal(response.status, 200);
+    assert.deepEqual((await response.json()).data, { id: 4, status: "active" });
+  }
   assert.deepEqual(calls, [
     ["/v1/extensions/packages/upload", "POST", "plugin-manager"],
     ["/v1/themes/4/activate", "POST", "theme-manager"],
     ["/v1/plugins/4", "PATCH", "plugin-manager"],
   ]);
+});
+
+test("installed library emits only roster metadata and checksums", async (t) => {
+  configure(t);
+  globalThis.fetch = async (url) => {
+    if (url.pathname === "/v1/auth/me") return sessionEnvelope(true);
+    if (url.pathname === "/v1/extensions/contracts") {
+      return Response.json({ ok: true, data: { package: { max_files: 2000, storage: "server-only" } } });
+    }
+    assert.equal(url.pathname, "/v1/extensions/manage");
+    return Response.json({ ok: true, data: {
+      themes: [{ id: 8, status: "inactive", config_json: "server-only", manifest: {
+        key: "fixture", name: "Fixture", version: "1.0.0", defaults: { label: "server-only" },
+        settings_schema: { properties: { label: { type: "string", default: "server-only" } } },
+        author: { name: "Test author", credential: "server-only" },
+      }, package: { sha256, storage_path: "server-only" } }],
+      plugins: [], counts: { themes: 1, plugins: 0 }, storage: "server-only",
+    } });
+  };
+  const response = await GET(studioRequest(""));
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).data, {
+    catalog: {
+      themes: [{ id: 8, status: "inactive", manifest: {
+        key: "fixture", name: "Fixture", version: "1.0.0", author: { name: "Test author" },
+      }, package: { sha256 } }],
+      plugins: [], counts: { themes: 1, plugins: 0 },
+    },
+    contracts: { package: { max_files: 2000 } },
+  });
 });

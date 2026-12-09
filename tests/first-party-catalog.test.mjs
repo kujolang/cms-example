@@ -142,3 +142,47 @@ test("catalog ZIP install admits only matching release identity and bytes", asyn
   assert.equal((await response.json()).data.package.sha256, sha256);
   assert.equal(uploads, 1);
 });
+
+test("runtime check admits only an active installed plugin's connector keys", async t => {
+  configure(t);
+  const probes = [];
+  globalThis.fetch = async (url, options) => {
+    if (url.pathname === "/v1/auth/me") return sessionEnvelope(options.headers.get("X-CMS-Session") === "extension-manager");
+    if (url.pathname === "/v1/extensions/manage") return Response.json({ ok: true, data: { plugins: [
+      { id: 7, status: "active", manifest: { key: "release_fixture" } },
+      { id: 8, status: "inactive", manifest: { key: "inactive_fixture" } },
+    ] } });
+    if (url.pathname === "/v1/ai/connectors") {
+      return Response.json({ ok: true, data: { items: [
+        { key: "release_fixture-ready", label: "Ready", source: "plugin", source_key: "release_fixture", enabled: true },
+        { key: "release_fixture-off", label: "Disabled", source: "plugin", source_key: "release_fixture", enabled: false },
+        { key: "release_fixture-busy", label: "Unavailable", source: "plugin", source_key: "release_fixture", enabled: true },
+        { key: "external", label: "Other", source: "plugin", source_key: "other", enabled: true },
+        { key: "../../elsewhere", label: "Invalid", source: "plugin", source_key: "release_fixture", enabled: true },
+      ] } });
+    }
+    probes.push(url.pathname);
+    assert.equal(options.method, "POST");
+    return url.pathname.includes("busy") ? Response.json({ ok: false }, { status: 502 }) :
+      Response.json({ ok: true, data: { healthy: true, endpoint: "hidden" } });
+  };
+  function check(id, session = "extension-manager") {
+    return POST(new Request(studioUrl, {
+      method: "POST",
+      headers: { Cookie: "kujo_cms_session=" + session, "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "checkPluginRuntime", id, url: "https://never.example.test/" }),
+    }));
+  }
+  assert.equal((await check(7, "viewer")).status, 403);
+  assert.equal((await check(8)).status, 409);
+  assert.equal((await check(9)).status, 404);
+  assert.deepEqual(probes, []);
+  const response = await check(7);
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).data.connectors, [
+    { key: "release_fixture-ready", label: "Ready", status: "healthy" },
+    { key: "release_fixture-off", label: "Disabled", status: "disabled" },
+    { key: "release_fixture-busy", label: "Unavailable", status: "unavailable" },
+  ]);
+  assert.deepEqual(probes, ["/v1/ai/connectors/release_fixture-ready/health", "/v1/ai/connectors/release_fixture-busy/health"]);
+});

@@ -3,6 +3,7 @@ import { authenticateStudioRequest, hasCapability } from "../../../../lib/cms-au
 import { inspectExtensionPackage, MAX_ARCHIVE } from "../../../../lib/extension-package";
 import { loadFirstPartyCatalog } from "../../../../lib/first-party-catalog";
 import { cmsServerRequest } from "../../../../lib/cms-server-client";
+import type { Connector, ExtensionData, ExtensionRuntimeCheck } from "../../../../lib/cms-studio-data";
 
 function reply(data: unknown, status = 200) {
   return Response.json({ ok: status < 400, data: status < 400 ? data : undefined, error: status >= 400 ? String(data) : undefined }, { status, headers: { "Cache-Control": "no-store" } });
@@ -94,6 +95,29 @@ export async function POST(request: Request) {
     if (input.action === "setPluginStatus") {
       const status = input.status === "active" ? "active" : "inactive";
       return reply(await cmsRequest(`/v1/plugins/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }));
+    }
+    if (input.action === "checkPluginRuntime") {
+      const signal = AbortSignal.timeout(12_000);
+      const registry = await cmsRequest<ExtensionData["catalog"]>("/v1/extensions/manage", { signal });
+      const plugin = registry.plugins.find(item => item.id === id);
+      if (!plugin) return reply("Plugin is unavailable.", 404);
+      if (plugin.status !== "active") return reply("Activate the plugin before checking its connectors.", 409);
+      const { items } = await cmsRequest<{ items: Connector[] }>("/v1/ai/connectors", { signal });
+      const pluginConnectors = items.filter(item => item.source === "plugin" && item.source_key === plugin.manifest.key &&
+        /^[a-z0-9_-]{1,130}$/.test(item.key));
+      if (pluginConnectors.length > 8) return reply("Use the AI workspace to check these connectors individually.", 409);
+      const connectors: ExtensionRuntimeCheck["connectors"] = [];
+      for (const { key, label, enabled } of pluginConnectors) {
+        let status: ExtensionRuntimeCheck["connectors"][number]["status"] = "disabled";
+        if (enabled) {
+          try {
+            const result = await cmsRequest<{ healthy: boolean }>(`/v1/ai/connectors/${key}/health`, { method: "POST", signal });
+            status = result.healthy === true ? "healthy" : "unavailable";
+          } catch { status = "unavailable"; }
+        }
+        connectors.push({ key, label, status });
+      }
+      return reply({ connectors });
     }
     return reply("Unsupported extension action.", 400);
   } catch (error) {

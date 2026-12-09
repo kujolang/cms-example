@@ -14,7 +14,7 @@ import {
 
 import ExtensionCatalog from "./ExtensionCatalog";
 import type { AvailableCatalog, CatalogEntry } from "../../lib/first-party-catalog";
-import type { ExtensionData, InstalledExtension } from "../../lib/cms-studio-data";
+import type { ExtensionData, ExtensionRuntimeCheck, InstalledExtension } from "../../lib/cms-studio-data";
 
 type Kind = "theme" | "plugin";
 
@@ -43,6 +43,7 @@ export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData 
   const [showCatalog, setShowCatalog] = useState(false);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [checks, setChecks] = useState<Record<number, ExtensionRuntimeCheck>>({});
   const [release, setRelease] = useState<CatalogEntry | null>(null);
   const [installKind, setInstallKind] = useState<Kind | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -115,10 +116,23 @@ export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData 
     setWorking(true);
     try {
       await extensionRequest({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: actionName, id: item.id, status }) });
+      setChecks(previous => Object.fromEntries(Object.entries(previous).filter(([id]) => Number(id) !== item.id)));
       setNotice(actionName === "activateTheme" ? `${item.manifest.name} is now selected in CMS.` : `${item.manifest.name} is now ${status} in CMS.`);
       await refresh();
     } catch (error) { setNotice(error instanceof Error ? error.message : "The extension could not be updated."); }
     finally { setWorking(false); }
+  };
+
+  const checkRuntime = async (id: number) => {
+    setWorking(true);
+    setNotice("");
+    try {
+      const result = await extensionRequest<ExtensionRuntimeCheck>({ method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "checkPluginRuntime", id }) });
+      setChecks(previous => ({ ...previous, [id]: result }));
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "The plugin runtime is unavailable.");
+    } finally { setWorking(false); }
   };
 
   const items = kind === "theme" ? data?.catalog.themes ?? [] : data?.catalog.plugins ?? [];
@@ -152,6 +166,8 @@ export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData 
           const active = item.status === "active";
           const repository = item.manifest.distribution?.repository || item.manifest.distribution?.homepage;
           const tags = kind === "theme" ? item.manifest.supports ?? [] : item.manifest.capabilities ?? [];
+          const canCheck = kind === "plugin" && active && ["connector", "hybrid"].includes(item.manifest.runtime ?? "");
+          const check = checks[item.id];
           const artwork = item.manifest.admin?.icon || (item.manifest.key === "field_notes" ? "/images/field-notes-hero.webp" : "");
           return <article className={`extension-card ${active ? "active" : ""}`} key={`${kind}-${item.id}`}>
             <div className={`extension-card-icon ${artwork ? "has-image" : ""}`}>{artwork ? <img src={artwork} alt={`${item.manifest.name} artwork`} /> : kind === "theme" ? <IconPalette size={25} /> : <IconPlug size={25} />}</div>
@@ -164,8 +180,12 @@ export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData 
               <div className="extension-card-actions">
                 {kind === "theme" && !active && <button type="button" className="button button-small" disabled={working} onClick={() => void action("activateTheme", item)}><IconCheck size={16} /><span>Activate</span></button>}
                 {kind === "plugin" && <button type="button" className={`button button-small ${active ? "button-secondary" : ""}`} disabled={working} onClick={() => void action("setPluginStatus", item, active ? "inactive" : "active")}><IconPlug size={16} /><span>{active ? "Deactivate" : "Activate"}</span></button>}
+                {canCheck && <button type="button" className="button button-small button-quiet" disabled={working} onClick={() => void checkRuntime(item.id)}>Check runtime</button>}
                 {repository && <a className="button button-small button-quiet" href={repository} target="_blank" rel="noreferrer"><IconExternalLink size={16} /><span>Source</span></a>}
               </div>
+              {canCheck && check && <div role="status">
+                {check.connectors.length ? <ul>{check.connectors.map(connector => <li key={connector.key}>{connector.label} · {connector.status}</li>)}</ul> : "No runtime connectors are registered."}
+              </div>}
             </div>
           </article>;
         })}

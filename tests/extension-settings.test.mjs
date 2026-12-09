@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { strToU8, zipSync } from "fflate";
 import { after, before, test } from "node:test";
 import { GET, POST } from "../app/api/cms/extensions/route.ts";
 
@@ -41,6 +43,13 @@ before(() => {
       path: url.pathname, method: options.method ?? "GET", body: options.body,
       ...(options.headers.has("X-CMS-Session") && { session: options.headers.get("X-CMS-Session"), bearer: options.headers.get("Authorization") }),
     });
+    if (url.pathname === "/v1/extensions/packages/upload" && upstreamStatus === 200) {
+      const data = JSON.parse(options.body);
+      return Response.json({ ok: true, data: {
+        kind: "plugin", package: { sha256: data.expected_sha256 }, runtime_verified: true,
+        storage: { root: "server-only-value" },
+      } });
+    }
     if (upstreamStatus !== 200) {
       return Response.json({ ok: false, error: { message: "server-only-value" } }, { status: upstreamStatus });
     }
@@ -150,4 +159,59 @@ test("native theme and plugin permissions are enforced and a validated CMS sessi
     assert.equal((await GET(request({ query: "?view=settings&kind=plugin&id=1" }))).status, 403);
     assert.deepEqual(calls, []);
   } finally { permissions = ["admin.*"]; }
+});
+
+test("replacement binds the installed plugin, pinned ZIP and approved revision to a native session", async () => {
+  const bytes = zipSync({
+    "kujo-plugin.json": strToU8(JSON.stringify({ schema: "kujo.plugin/v1", key: "fixture", version: "2.0.0" })),
+  });
+  const digest = createHash("sha256").update(bytes).digest("hex");
+  const options = { id: 21, expected_revision: "f".repeat(64), expected_sha256: digest, expected_status: "active",
+    expected_current_sha256: "a".repeat(64), settings: { title: "Previous settings" } };
+
+  function upload(overrides = {}, origin = "https://studio.example.test") {
+    const form = new FormData();
+    form.set("package", new File([bytes], "fixture.zip"));
+    form.set("kind", "plugin");
+    form.set("replacement", JSON.stringify({ ...options, ...overrides }));
+    return new Request("https://studio.example.test/api/cms/extensions", {
+      method: "POST", headers: { Origin: origin, Cookie: `kujo_cms_session=${session}` }, body: form,
+    });
+  }
+
+  try {
+    assert.equal((await POST(upload({}, "https://other.example.test"))).status, 403);
+    permissions = ["admin.settings", "cms.read"];
+    assert.equal((await POST(upload())).status, 403);
+    permissions = ["admin.plugins", "cms.read"];
+    assert.equal((await POST(upload({ expected_sha256: "b".repeat(64) }))).status, 400);
+    assert.deepEqual(calls, []);
+
+    assert.equal((await POST(upload({ id: 0 }))).status, 400);
+    upstreamStatus = 404;
+    assert.equal((await POST(upload({ id: 22 }))).status, 404);
+    upstreamStatus = 409;
+    assert.equal((await POST(upload({ expected_status: "inactive" }))).status, 409);
+    assert.deepEqual(calls.splice(0).map(({ path }) => path), ["/v1/extensions/packages/upload", "/v1/extensions/packages/upload"]);
+    upstreamStatus = 200;
+
+    const accepted = await POST(upload());
+    assert.equal(accepted.status, 201);
+    const response = await accepted.json();
+    assert.equal(response.data.runtimeVerified, true);
+    assert.equal(response.data.package.sha256, digest);
+    assert.doesNotMatch(JSON.stringify(response), /server-only-value/);
+    const [replacement] = calls.splice(0);
+    assert.equal(replacement.path, "/v1/extensions/packages/upload");
+    assert.equal(replacement.session, session);
+    assert.equal(replacement.bearer, null);
+    const { data_base64, ...forwarded } = JSON.parse(replacement.body);
+    assert.equal(createHash("sha256").update(Buffer.from(data_base64, "base64")).digest("hex"), digest);
+    assert.deepEqual(forwarded, {
+      activate: false, expected_kind: "plugin", expected_sha256: digest,
+      replacement: { expected_id: options.id, expected_current_sha256: options.expected_current_sha256, expected_revision: options.expected_revision, expected_status: "active", settings: options.settings },
+    });
+    upstreamStatus = 502;
+    assert.equal((await POST(upload())).status, 502);
+  } finally { upstreamStatus = 200; calls.length = 0; permissions = ["admin.*"]; }
 });

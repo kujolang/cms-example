@@ -33,6 +33,30 @@ async function authorize(request: Request) {
   return { identity };
 }
 
+type ReleaseReplacement = {
+  id: number;
+  expected_sha256: string;
+  expected_revision: string;
+  expected_status: "active" | "inactive" | "blocked";
+  expected_current_sha256: string;
+  settings?: Record<string, unknown>;
+};
+
+function readReplacement(value: FormDataEntryValue): ReleaseReplacement | null {
+  if (typeof value !== "string" || new TextEncoder().encode(value).byteLength > 66 * 1024) return null;
+  let parsed;
+  try { parsed = JSON.parse(value); } catch { return null; }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || Object.keys(parsed).some((key) =>
+    !["id", "expected_sha256", "expected_revision", "expected_status", "expected_current_sha256", "settings"].includes(key))
+    || !Number.isSafeInteger(parsed.id) || parsed.id <= 0
+    || typeof parsed.expected_sha256 !== "string" || !/^[a-f0-9]{64}$/.test(parsed.expected_sha256)
+    || typeof parsed.expected_revision !== "string" || !/^[a-f0-9]{64}$/.test(parsed.expected_revision)
+    || typeof parsed.expected_current_sha256 !== "string" || !/^[a-f0-9]{64}$/.test(parsed.expected_current_sha256)
+    || !["active", "inactive", "blocked"].includes(parsed.expected_status)
+    || (Object.hasOwn(parsed, "settings") && (!parsed.settings || typeof parsed.settings !== "object" || Array.isArray(parsed.settings)))) return null;
+  return parsed;
+}
+
 async function requestSettings(path: string, session: string, update?: NonNullable<ReturnType<typeof settingsUpdate>>) {
   try {
     const result = await cmsRequest<unknown>(path, { session, ...(update && { method: "PATCH", body: JSON.stringify(update) }) });
@@ -80,7 +104,7 @@ export async function POST(request: Request) {
   try {
     const contentType = mediaType(request.headers);
     if (contentType === "multipart/form-data") {
-      const form = await readForm(request, MAX_ARCHIVE + 64 * 1024);
+      const form = await readForm(request, MAX_ARCHIVE + 80 * 1024);
       const file = form.get("package");
       if (!(file instanceof File)) return reply("Choose a theme or plugin ZIP.", 400);
       const inspected = await inspectExtensionPackage(file);
@@ -107,18 +131,36 @@ export async function POST(request: Request) {
         }
       }
       const activate = String(form.get("activate") ?? "false") === "true";
-      const installed = await cmsRequest<{ kind: "theme" | "plugin"; package?: InstalledExtension["package"] }>("/v1/extensions/packages/upload", {
+      const replacementField = form.get("replacement");
+      let replacement: Omit<ReleaseReplacement, "id" | "expected_sha256"> & { expected_id: number } | undefined;
+      if (replacementField !== null) {
+        if (request.headers.get("origin") !== new URL(request.url).origin) return reply("Open Studio to replace this plugin.", 403);
+        const requested = readReplacement(replacementField);
+        if (!requested || inspected.kind !== "plugin" || activate ||
+            requested.expected_sha256 !== inspected.package.sha256) {
+          return reply("Choose the exact plugin ZIP and its trusted release digest.", 400);
+        }
+        replacement = {
+          expected_id: requested.id, expected_current_sha256: requested.expected_current_sha256,
+          expected_revision: requested.expected_revision, expected_status: requested.expected_status,
+          ...(requested.settings !== undefined ? { settings: requested.settings } : {}),
+        };
+      }
+      const installed = await cmsRequest<{ kind: "theme" | "plugin"; package?: InstalledExtension["package"]; runtime_verified?: boolean }>("/v1/extensions/packages/upload", {
         method: "POST",
         session: auth.identity.session,
         body: JSON.stringify({
           data_base64: bytesToBase64(inspected.bytes),
           activate,
           expected_kind: inspected.kind,
-          ...(selectedCatalogRelease && { expected_sha256: inspected.package.sha256 }),
+          ...((selectedCatalogRelease || replacement) && { expected_sha256: inspected.package.sha256 }),
+          ...(replacement && { replacement }),
         }),
       });
       if (installed.kind !== inspected.kind) throw new Error("CMS package verification returned a different extension type.");
-      return reply({ kind: installed.kind, package: extensionPackageReceipt(installed.package) }, 201);
+      return reply({ kind: installed.kind, package: extensionPackageReceipt(installed.package),
+        ...(replacement && { runtimeVerified: installed.runtime_verified === true }),
+      }, 201);
     }
 
     const input = await readJsonObject(request, 4 * 1024);
@@ -178,6 +220,7 @@ export async function POST(request: Request) {
     if (error instanceof CmsResponseError && (error.status === 401 || error.status === 403)) {
       return reply("CMS denied this extension action.", error.status);
     }
+    if (error instanceof CmsResponseError && [404, 409, 422, 502].includes(error.status)) return reply(error.message, error.status);
     return reply(error instanceof Error ? error.message : "The extension could not be installed.", 400);
   }
 }

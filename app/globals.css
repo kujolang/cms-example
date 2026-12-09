@@ -709,3 +709,10 @@ input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visib
 .blueprint-preview pre { white-space: pre-wrap; }
 .blueprint-preview details, .blueprint-preview form { margin-top: 12px; }
 .blueprint-preview form { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+
+
+.activity-workspace { width: min(72rem, calc(100% - 2rem)); margin: 2rem auto; }
+.activity-records { overflow-x: auto; }
+.activity-records table { width: 100%; border-collapse: collapse; table-layout: fixed; overflow-wrap: anywhere; }
+.activity-records caption, .activity-records th, .activity-records td { padding: .65rem; text-align: start; }
+.activity-records th, .activity-records td { border-block-end: 1px solid currentColor; }

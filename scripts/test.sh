@@ -86,3 +86,4 @@ env -u CMS_STUDIO_ALLOW_PASSWORD_LOGIN -u CMS_STUDIO_ALLOW_DEMO_USERS node --imp
 env -u CMS_STUDIO_ALLOW_PASSWORD_LOGIN -u CMS_STUDIO_ALLOW_DEMO_USERS node --import tsx --test tests/first-party-catalog.test.mjs
 env -u CMS_STUDIO_ALLOW_PASSWORD_LOGIN -u CMS_STUDIO_ALLOW_DEMO_USERS node --import tsx --test tests/extension-settings.test.mjs
 env -u CMS_STUDIO_ALLOW_PASSWORD_LOGIN -u CMS_STUDIO_ALLOW_DEMO_USERS node --import tsx --test tests/blueprint-studio.test.mjs
+CMS_REPO="${CMS_REPO}" KUJO_BIN="${KUJO_BIN}" env -u CMS_STUDIO_ALLOW_PASSWORD_LOGIN -u CMS_STUDIO_ALLOW_DEMO_USERS node --import tsx --test tests/activity-workspace.test.mjs

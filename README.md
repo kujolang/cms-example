@@ -202,3 +202,14 @@ required. `npm run check` also runs lint and the dependency audit.
 The pinned `@esbuild-kit/core-utils` esbuild override in `package.json` keeps Drizzle Kit's legacy loader off an affected esbuild release. Remove it only after Drizzle Kit drops that loader or supplies a patched compatible version. The Node render tests supply an empty `cloudflare:workers` tracing namespace; the real Cloudflare runtime is unchanged.
 
 The backend repository remains the source of truth for API behavior and its release gate. This example stays in its own repository: the reusable user, role, registration, and API work belongs to the backend repository, while the publication frontend and custom administration interface remain here.
+
+### Activity Log workspace
+
+Install and activate the CMS Activity Log plugin. Start its read-only operator
+service against the same CMS SQLite file and session origin. Set
+`CMS_ACTIVITY_OPERATOR_URL` in Studio's server environment to that trusted
+service's HTTPS origin or a loopback HTTP origin for local development. The
+plugin contributes the Activity Log sidebar link. Sign in with a native CMS
+session and `activity.read` to filter and page through events.
+`activity.export` also enables JSON downloads. Studio sends the session from
+its server and the operator independently checks that session and activation.

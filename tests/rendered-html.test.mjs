@@ -127,9 +127,10 @@ test("server-renders separate CMS administration routes", async () => {
     render("/cms/users/new", { headers: { cookie } }),
     render("/cms/users/1", { headers: { cookie } }),
     render("/cms/blueprints", { headers: { cookie } }),
+    render("/cms/activity", { headers: { cookie } }),
   ]);
   responses.forEach((response) => assert.equal(response.status, 200));
-  const [content, create, edit, taxonomies, seo, ai, themes, plugins, users, newUser, editUser, blueprints] = await Promise.all(responses.map((response) => response.text()));
+  const [content, create, edit, taxonomies, seo, ai, themes, plugins, users, newUser, editUser, blueprints, activity] = await Promise.all(responses.map((response) => response.text()));
   assert.match(content, /Search by title or slug/);
   assert.match(content, /Filter by content model/);
   assert.match(content, /Filter by taxonomy term/);
@@ -164,6 +165,7 @@ test("server-renders separate CMS administration routes", async () => {
   assert.doesNotMatch(plugins, /Verified packages|Install, remix, and extend|role="tablist"/i);
   assert.match(blueprints, /<h1>Blueprints<\/h1>/);
   assert.match(blueprints, /Blueprint installer/);
+  assert.match(activity, /<h1>Activity Log<\/h1>/);
   assert.match(users, /People, roles, and access/);
   assert.match(users, /New account policy/);
   assert.match(newUser, /Temporary password/);

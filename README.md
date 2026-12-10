@@ -229,3 +229,24 @@ plugin contributes the Activity Log sidebar link. Sign in with a native CMS
 session and `activity.read` to filter and page through events.
 `activity.export` also enables JSON downloads. Studio sends the session from
 its server and the operator independently checks that session and activation.
+
+### Analytics and Forms Builder workspaces
+
+Register and activate current pinned Analytics and Forms Builder archives.
+Use **Plugins → Settings** to point each installed plugin's `service_url`
+at its trusted service. Set the following reporting credentials on the
+CMS and connector processes. Studio uses the signed-in user's native CMS
+session and needs no connector or reporting credential.
+
+| Plugin | CMS process | Connector process |
+| --- | --- | --- |
+| Analytics | `CMS_PLUGIN_ANALYTICS_BEARER` | `ANALYTICS_REPORT_BEARER` |
+| Forms Builder | `CMS_PLUGIN_FORMS_BUILDER_BEARER` | `FORMS_REPORTING_BEARER` |
+
+A signed-in `admin.plugins` operator can open **Analytics** to choose a date
+range, filter by event or campaign, and group counts by day, event, page path,
+campaign or referrer. **Forms Builder** lists
+configured forms, published state, submission volume, pending review and
+failed notifications. Form authoring and review of individual submissions
+remain in the protected Forms Builder service. The Studio report receives
+only aggregate counts. The sidebar entries follow the enabled CMS abilities.

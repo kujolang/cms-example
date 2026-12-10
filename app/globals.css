@@ -716,3 +716,9 @@ input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visib
 .activity-records table { width: 100%; border-collapse: collapse; table-layout: fixed; overflow-wrap: anywhere; }
 .activity-records caption, .activity-records th, .activity-records td { padding: .65rem; text-align: start; }
 .activity-records th, .activity-records td { border-block-end: 1px solid currentColor; }
+
+.operator-workspace .extension-filters { align-items: end; padding-inline: 0; }
+.operator-workspace .extension-filters a { align-self: center; }
+.operator-workspace .activity-records { margin-block: 1rem; }
+.operator-workspace .activity-records table:has(th:nth-child(6)) { min-width: 42rem; }
+.operator-pagination { display: flex; gap: 1rem; }

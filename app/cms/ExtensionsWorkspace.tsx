@@ -310,7 +310,8 @@ export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData 
           const canCheck = kind === "plugin" && active && ["connector", "hybrid"].includes(item.manifest.runtime ?? "");
           const check = checks[item.id];
           const artwork = item.manifest.admin?.icon || (item.manifest.key === "field_notes" ? "/images/field-notes-hero.webp" : "");
-          return <article className={`extension-card ${active ? "active" : ""}`} key={`${kind}-${item.id}`}>
+          return <article className={`extension-card ${active ? "active" : ""}`} key={`${kind}-${item.id}`}
+            id={kind === "plugin" ? "plugin-settings-" + item.manifest.key : undefined}>
             <div className={`extension-card-icon ${artwork ? "has-image" : ""}`}>{artwork ? <img src={artwork} alt={`${item.manifest.name} artwork`} /> : kind === "theme" ? <IconPalette size={25} /> : <IconPlug size={25} />}</div>
             <div className="extension-card-body">
               <div className="extension-title"><div><h3>{item.manifest.name}</h3><span>v{item.manifest.version}</span></div>{active ? <em><IconCheck size={14} /> Active in CMS</em> : <span className="extension-inactive">{item.status === "blocked" ? "Blocked" : "Inactive"}</span>}</div>

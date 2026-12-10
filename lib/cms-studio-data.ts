@@ -2,6 +2,7 @@ import { hasCapability, studioUsersFor, type CmsCapability, type StudioUser } fr
 import { getRegistrationSettings, getSocialSharingSettings, listCmsRoles } from "./cms-user-store";
 import { cmsServerRequest } from "./cms-server-client";
 import { localizationWorkspaceAvailable, localizationWorkspacePath } from "./localization-workspace";
+import { operatorWorkspaceNavigation, operatorWorkspacePaths } from "./operator-workspaces";
 const inFlightReads = new Map<string, Promise<unknown>>();
 const waitingReaders: Array<() => void> = [];
 let activeReaders = 0;
@@ -114,7 +115,7 @@ const needsAuthors = new Set<StudioView>(["new", "edit"]);
 const needsUsers = new Set<StudioView>(["users", "userNew", "userEdit"]);
 
 export async function loadStudioData(request: Request, currentUser: StudioUser, view: StudioView = "dashboard"): Promise<StudioData> {
-  const [entries, contentTypes, taxonomies, media, navigation, configuredUsers, rolesAndRegistration, socialSharing, seoReport, ai, extensions, localizationWorkspace] = await Promise.all([
+  const [entries, contentTypes, taxonomies, media, navigation, configuredUsers, rolesAndRegistration, socialSharing, seoReport, ai, extensions, localizationWorkspace, operatorNavigation] = await Promise.all([
     needsEntries.has(view) ? cmsStudioRequest<{ items: Entry[] }>("/v1/entries?include=terms&limit=200&sort_by=updated_at&sort_dir=desc") : null,
     needsModels.has(view) ? cmsStudioRequest<{ items: ContentType[] }>("/v1/content-types?limit=200&sort_by=type_key&sort_dir=asc") : null,
     needsTaxonomies.has(view) ? loadTaxonomies() : null,
@@ -137,8 +138,10 @@ export async function loadStudioData(request: Request, currentUser: StudioUser, 
     ]) : null,
     hasCapability(currentUser, "edit_content") && hasCapability(currentUser, "publish_content")
       ? localizationWorkspaceAvailable(request).catch(() => false) : false,
+    hasCapability(currentUser, "manage_extensions") ? operatorWorkspaceNavigation(request).catch(() => []) : [],
   ]);
-  const contributions = navigation.items.filter(item => item.href !== localizationWorkspacePath);
+  const contributions = navigation.items.filter(item => item.href !== localizationWorkspacePath && !operatorWorkspacePaths.has(item.href));
+  contributions.push(...operatorNavigation);
   if (localizationWorkspace) contributions.push({
     key: "translation-status", label: "Translation Status", href: localizationWorkspacePath,
     order: 350, capability: "view_content", source: "plugin", source_key: "localization",

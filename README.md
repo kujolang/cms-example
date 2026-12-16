@@ -219,16 +219,23 @@ The pinned `@esbuild-kit/core-utils` esbuild override in `package.json` keeps Dr
 
 The backend repository remains the source of truth for API behavior and its release gate. This example stays in its own repository: the reusable user, role, registration, and API work belongs to the backend repository, while the publication frontend and custom administration interface remain here.
 
+### Included in Studio
+
+Pair this branch with kujolang/cms at ca7b956 or its compatible successors. The Plugins screen lists the included tools even when the catalog is offline. A fresh CMS seeds an inactive Analytics Connector record. It does not start analytics collection.
+
+- **Content** includes a model designer, typed entry fields, draft pattern files, media selection, cover descriptions, scheduling and preview diagnostics. Native CMS administrators with write access can create models. The editor supports groups and repeaters defined through the API in addition to the eight types offered by the designer.
+- **Pages** include a visual editor. Apply changes in the builder, then save in Studio. For a new design, the editor can generate plain fallback copy from the blocks. Handwritten fallback text takes priority. Review the last ten snapshots in Revision history using a native session with CMS write access. Loading one stages content and metadata. It preserves the current URL, author, taxonomy and publication settings until you decide to save.
+- **Redirect earlier published slugs** is optional on articles and pages. It resolves earlier published revisions directly to the current public address. Existing routes take priority. Draft-only addresses never become aliases. Bulk rules still belong in Redirect Manager.
+- **SEO & sharing** includes a copy and link audit. Each batch compares up to 100 published articles and 100 pages. It excludes noindex records and does not make network requests to links found in copy. Live link probes and sitemap discovery remain separate.
+- **Public search** queries the CMS when the panel opens or a search changes. It searches published article and page titles, excerpts and bodies beyond the original first page of results.
+
 ### Activity Log workspace
 
-Install and activate the CMS Activity Log plugin. Start its read-only operator
-service against the same CMS SQLite file and session origin. Set
-`CMS_ACTIVITY_OPERATOR_URL` in Studio's server environment to that trusted
-service's HTTPS origin or a loopback HTTP origin for local development. The
-plugin contributes the Activity Log sidebar link. Sign in with a native CMS
-session and `activity.read` to filter and page through events.
-`activity.export` also enables JSON downloads. Studio sends the session from
-its server and the operator independently checks that session and activation.
+Sign in with a native session and activity.read to view CMS events at /cms/activity. Downloads require activity.export. The default reads a limited set of event fields from the CMS over HTTP. No SQLite access or plugin install is required. To use the optional Activity Log service instead, activate it and configure CMS_ACTIVITY_OPERATOR_URL with its trusted HTTPS origin or a loopback HTTP origin. A configured service failure does not silently switch data sources.
+
+### Optional account privacy choices
+
+With Privacy Manager active and a policy published, set CMS_PRIVACY_OPERATOR_URL to the trusted service origin on the server. Use HTTPS except for loopback development. Account holders can review, save and withdraw optional purposes on /account. The server passes only their native session to the consent endpoint. A stale policy or revision requires a fresh review. This stores account choices. It does not track anonymous visitors or enforce other services' use of consent.
 
 ### Analytics and Forms Builder workspaces
 

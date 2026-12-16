@@ -13,7 +13,8 @@ import {
 } from "@tabler/icons-react";
 
 import { themeChecks, pluginChecks } from "../../lib/extension-checks";
-import { noticeFor, suiteFor, suites, type Setup } from "../../lib/plugin-guide";
+import Link from "next/link";
+import { studioDefaults, noticeFor, suiteFor, suites, type Setup } from "../../lib/plugin-guide";
 import ExtensionCatalog from "./ExtensionCatalog";
 import type { AvailableCatalog, CatalogEntry } from "../../lib/first-party-catalog";
 import type { ExtensionData, ExtensionRuntimeCheck, InstalledExtension } from "../../lib/cms-studio-data";
@@ -311,6 +312,11 @@ export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData 
       .some((value) => value.toLowerCase().includes(term))),
   );
   return <div className="extensions-workspace">
+    {kind === "plugin" && <details className="model-designer">
+      <summary>Included in Studio · No plugin installation required</summary>
+      <p>Open a built-in tool below. Your account permissions still apply.</p>
+      {studioDefaults.map(item => <p key={item.title}><Link href={item.href} prefetch={false}><strong>{item.title}</strong></Link> — {item.description}</p>)}
+    </details>}
     <div className="extension-view-switcher" role="group" aria-label="Extension library view">
       <button type="button" className="button button-small" aria-pressed={!showCatalog} onClick={() => setShowCatalog(false)}>Installed</button>
       <button type="button" className="button button-small" aria-pressed={showCatalog} onClick={() => setShowCatalog(true)}>Browse catalog</button>

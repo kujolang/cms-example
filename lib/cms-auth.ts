@@ -39,6 +39,7 @@ export type StudioUser = {
   roleKey: string;
   status: CmsUserRecord["status"];
   capabilities: CmsCapability[];
+  activityAccess?: boolean;
   source: "cms" | "platform";
   createdAt: string;
   lastLoginAt: string | null;
@@ -102,7 +103,10 @@ export function hasNativePermission(identity: StudioIdentity, required: string) 
 }
 
 function studioUserFromIdentity(record: IdentityUser, source: StudioUser["source"] = "cms"): StudioUser {
-  return { ...studioUserFromRecord(record, source), role: (ROLE_NAMES[record.role_key] ?? record.role_name ?? "Subscriber") as StudioRole, capabilities: record.capabilities };
+  return { ...studioUserFromRecord(record, source), role: (ROLE_NAMES[record.role_key] ?? record.role_name ?? "Subscriber") as StudioRole,
+    activityAccess: source === "cms" && Array.isArray(record.permissions) &&
+      record.permissions.some(value => ["*", "activity.*", "activity.read", "activity.export"].includes(value)),
+    capabilities: record.capabilities };
 }
 
 async function identityRequest<T>(path: string, options: RequestInit = {}, session = "") {

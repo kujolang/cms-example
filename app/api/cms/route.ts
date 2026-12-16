@@ -221,7 +221,9 @@ export async function POST(request: Request) {
     if (["published", "scheduled"].includes(String(entry.status ?? "")) && !hasCapability(user, "publish_content")) return denied("publish_content");
     let saved: { id: number };
     if (id > 0) {
-      const composed = await cmsRequest<{ entry: { id: number } }>(`/v1/entries/${id}/compose`, { method: "PATCH", body: JSON.stringify({ entry, term_ids: termIds, revision_note: "CMS Studio atomic save" }) });
+      const changes = Object.fromEntries(["title", "body", "excerpt", "status", "slug", "meta", "published_at", "unpublish_at"]
+        .filter(key => Object.hasOwn(entry, key)).map(key => [key, entry[key]]));
+      const composed = await cmsRequest<{ entry: { id: number } }>(`/v1/entries/${id}/compose`, { method: "PATCH", body: JSON.stringify({ entry: changes, term_ids: termIds, revision_note: "CMS Studio atomic save" }) });
       saved = composed.entry;
     } else {
       saved = await cmsRequest("/v1/entries", {

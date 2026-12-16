@@ -56,6 +56,14 @@ test("Studio Activity workspace projects a native CMS event and protects exports
     if (origin) headers.set("Origin", origin);
     return new Request("https://studio.example.test/api/cms/activity/export?" + query, { headers });
   }
+  delete process.env.CMS_ACTIVITY_OPERATOR_URL;
+  const native = await readActivity(studio(reader), query);
+  assert.equal(native.status, 200);
+  assert.ok(native.records.some(row => row.target_id === String(event.id)));
+  assert.equal((await readActivity(studio(viewer), query)).status, 403);
+  assert.equal((await readActivity(studio(reader), query, true)).status, 403);
+  assert.equal((await readActivity(studio(exporter), query, true)).status, 200);
+  process.env.CMS_ACTIVITY_OPERATOR_URL = service;
   assert.equal((await readActivity(studio(reader), query)).status, 404);
   await patch(base, env, "/v1/plugins/" + installed.extension.id, { status: "active" });
   assert.ok((await request("/v1/extensions/navigation")).items.some(item => item.source_key === "activity_log" && item.href === "/cms/activity"));

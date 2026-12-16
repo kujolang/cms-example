@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-html-link-for-pages, @next/next/no-img-element */
 import { structuredEntry } from "../../../lib/publication.mjs";
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getEntryMeta, getEntrySeo, getPage } from "../../../lib/cms";
 import { publishedComposition } from "../../../lib/page-composition.mjs";
@@ -26,6 +27,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function EditorialPage({ params }: PageProps) {
   const page = await getPage((await params).slug);
+  if (page && page.slug !== (await params).slug && /^[a-z0-9][a-z0-9_-]*$/.test(page.slug)) {
+    redirect("/pages/" + page.slug);
+  }
   if (!page) return <main className="narrow-page"><a className="back-link" href="/">← Field Notes</a><h1>Page not found.</h1></main>;
   const meta = getEntryMeta(page);
   const design = publishedComposition(meta);

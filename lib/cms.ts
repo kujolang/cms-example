@@ -79,7 +79,7 @@ export const getPages = cache(function getPages() {
 export const getArticle = cache(async function getArticle(slug: string) {
   try {
     return await cmsGet<CmsEntry>(
-      `/v1/entries/by-slug/article/${encodeURIComponent(slug)}`,
+      `/v1/entries/by-slug/article/${encodeURIComponent(slug)}?resolve_previous=1`,
     );
   } catch (error) {
     if (error instanceof Error && error.message.includes("404")) return null;
@@ -90,7 +90,7 @@ export const getArticle = cache(async function getArticle(slug: string) {
 export const getPage = cache(async function getPage(slug: string) {
   try {
     return await cmsGet<CmsEntry>(
-      `/v1/entries/by-slug/page/${encodeURIComponent(slug)}`,
+      `/v1/entries/by-slug/page/${encodeURIComponent(slug)}?resolve_previous=1`,
     );
   } catch (error) {
     if (error instanceof Error && error.message.includes("404")) return null;

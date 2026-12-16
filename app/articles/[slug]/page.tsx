@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-html-link-for-pages, @next/next/no-img-element */
 import { newsletterLink, structuredEntry } from "../../../lib/publication.mjs";
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { formatCmsDate, getArticle, getEntryMeta, getEntrySeo } from "../../../lib/cms";
 import { getSocialSharingSettings } from "../../../lib/cms-user-store";
@@ -29,6 +30,9 @@ export async function generateMetadata({ params }: ArticlePageProps): Promise<Me
 export default async function ArticlePage({ params }: ArticlePageProps) {
   const { slug } = await params;
   const article = await getArticle(slug);
+  if (article && article.slug !== (await params).slug && /^[a-z0-9][a-z0-9_-]*$/.test(article.slug)) {
+    redirect("/articles/" + article.slug);
+  }
 
   if (!article) {
     return (

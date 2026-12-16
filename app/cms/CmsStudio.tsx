@@ -64,6 +64,7 @@ type FormState = {
   publishAt: string;
   unpublishAt: string;
   coverImage: string;
+  redirectPrevious: boolean;
   savedSeo: Record<string, unknown>;
   seoTitle: string;
   seoDescription: string;
@@ -87,6 +88,7 @@ const emptyForm = (contentType = "article"): FormState => ({
   publishAt: "",
   unpublishAt: "",
   coverImage: "",
+  redirectPrevious: false,
   savedSeo: {},
   seoTitle: "",
   seoDescription: "",
@@ -108,7 +110,7 @@ function parseMeta(entry: Entry) {
 function formFromEntry(entry: Entry): FormState {
   const meta = parseMeta(entry);
   const seo = typeof meta.seo === "object" && meta.seo ? meta.seo as Record<string, unknown> : {};
-  const customMeta = Object.fromEntries(Object.entries(meta).filter(([key]) => !["seo", "cover_image", "reading_time"].includes(key)));
+  const customMeta = Object.fromEntries(Object.entries(meta).filter(([key]) => !["seo", "cover_image", "reading_time", "redirect_previous_slugs"].includes(key)));
   return {
     id: entry.id,
     contentType: String(entry.content_type_key ?? "article"),
@@ -122,6 +124,7 @@ function formFromEntry(entry: Entry): FormState {
     publishAt: toDateTimeLocal(entry.published_at),
     unpublishAt: toDateTimeLocal(entry.unpublish_at),
     coverImage: String(meta.cover_image ?? ""),
+    redirectPrevious: meta.redirect_previous_slugs === true,
     savedSeo: seo,
     seoTitle: String(seo.title ?? ""),
     seoDescription: String(seo.description ?? ""),
@@ -326,6 +329,7 @@ export default function CmsStudio({ view = "dashboard", entryId, userId, initial
     setNotice("Saving and creating a revision snapshot…");
     const meta = {
       ...customMeta,
+      ...(form.redirectPrevious && { redirect_previous_slugs: true }),
       cover_image: form.coverImage,
       reading_time: form.readingTime,
       seo: {
@@ -516,6 +520,10 @@ export default function CmsStudio({ view = "dashboard", entryId, userId, initial
       <div className="studio-document-head">
         <label className="studio-title-field"><span>Title</span><input value={form.title} onChange={(event) => update("title", event.target.value)} onBlur={() => { if (!form.slug) update("slug", slugify(form.title)); }} placeholder="A clear, useful title" /></label>
         <label><span>Slug</span><div className="slug-field"><span>/</span><input value={form.slug} onChange={(event) => update("slug", slugify(event.target.value))} placeholder="entry-slug" /></div></label>
+        {form.id > 0 && ["article", "page"].includes(form.contentType) && <label>
+          <input type="checkbox" checked={form.redirectPrevious} onChange={event => update("redirectPrevious", event.target.checked)} />
+          Redirect earlier published slugs to this entry while it is public. Reused addresses take priority.
+        </label>}
         <label><span>Excerpt</span><textarea className="studio-excerpt" value={form.excerpt} onChange={(event) => update("excerpt", event.target.value)} placeholder="A concise summary for cards and search." /></label>
       </div>
       {form.contentType === "page" && <CompositionDialog title={form.title} metadata={form.customMeta} onApply={value => update("customMeta", value)} />}
@@ -597,6 +605,8 @@ export default function CmsStudio({ view = "dashboard", entryId, userId, initial
       <aside className="studio-sidebar">
         <Link prefetch={false} onPointerEnter={() => router.prefetch("/cms")} className="wordmark console-wordmark" href="/cms">KUJO / CMS</Link>
         <nav aria-label="CMS navigation">
+          {currentUser.activityAccess && !sidebarItems.some(item => item.href === "/cms/activity") &&
+            <Link prefetch={false} href="/cms/activity"><IconChartDots3 size={19} aria-hidden="true" /><span>Activity</span></Link>}
           {sidebarItems.map((item) => { const Icon = item.icon; const active = item.view === view || (item.view === "content" && (view === "new" || view === "edit")) || (item.view === "users" && (view === "userNew" || view === "userEdit")); return <Link prefetch={false} onPointerEnter={() => router.prefetch(item.href)} className={active ? "active" : ""} href={item.href} key={`${item.custom ? item.source_key : "core"}-${item.key}`}>{item.image ? <img className="studio-nav-image" src={item.image} alt="" /> : <Icon size={19} stroke={1.7} aria-hidden="true" />}<span>{item.label}</span></Link>; })}
         </nav>
         <a className="view-site-link" href="/"><IconExternalLink size={17} aria-hidden="true" /><span>View publication</span></a>

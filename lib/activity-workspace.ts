@@ -1,4 +1,5 @@
 import { authenticateStudioIdentity, hasNativePermission } from "./cms-auth";
+import { fetchCms } from "./cms-server-client";
 import { readLimitedBody } from "./http-body";
 
 export const activityFilters = [
@@ -44,31 +45,41 @@ export async function readActivity(request: Request, input: URLSearchParams, exp
   const identity = await authenticateStudioIdentity(request);
   if (!identity || !/^cms_session_[a-f0-9]{64}$/.test(identity.session)) return { status: 401 as const };
   const canExport = hasNativePermission(identity, "activity.export");
-  if (exporting ? !canExport : !canExport && !hasNativePermission(identity, "activity.read")) return { status: 403 as const };
+  const canRead = hasNativePermission(identity, "activity.read");
+  if (exporting ? !canExport : !canExport && !canRead) return { status: 403 as const };
   const query = activityQuery(input);
   if (exporting) query.set("limit", "1000");
   const configuration = process.env.CMS_ACTIVITY_OPERATOR_URL;
-  if (!configuration) return { status: 503 as const };
   try {
-    const service = new URL(configuration);
-    if (service.username || service.password || service.pathname !== "/" || service.search || service.hash ||
-        (service.protocol !== "https:" && !(service.protocol === "http:" && ["127.0.0.1", "[::1]", "localhost"].includes(service.hostname)))) {
-      return { status: 503 as const };
+    let response: Response;
+    if (!configuration) {
+      if (exporting || !canRead) query.set("export", "1");
+      response = await fetchCms("/v1/activity?" + query, {
+        headers: { Accept: "application/json", "X-CMS-Session": identity.session },
+        signal: AbortSignal.timeout(8000),
+      });
+    } else {
+      const service = new URL(configuration);
+      if (service.username || service.password || service.pathname !== "/" || service.search || service.hash ||
+          (service.protocol !== "https:" && !(service.protocol === "http:" && ["127.0.0.1", "[::1]", "localhost"].includes(service.hostname)))) {
+        return { status: 503 as const };
+      }
+      service.pathname = exporting ? "/v1/activity/export" : "/v1/activity";
+      service.search = query.toString();
+      response = await fetch(service, {
+        headers: { Accept: "application/json", Authorization: `Bearer ${identity.session}` },
+        cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(8000),
+      });
     }
-    service.pathname = exporting ? "/v1/activity/export" : "/v1/activity";
-    service.search = query.toString();
-    const response = await fetch(service, {
-      headers: { Accept: "application/json", Authorization: `Bearer ${identity.session}` },
-      cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(8000),
-    });
     if (!response.ok) {
       void response.body?.cancel().catch(() => {});
       if (response.status === 400 || response.status === 403 || response.status === 404) return { status: response.status };
       return { status: 503 as const };
     }
     const bytes = await readLimitedBody(response, 640 * 1024);
-    const value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-    if (!Array.isArray(value?.records) || value.records.length > (exporting ? 1000 : 100) ||
+    const payload = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    const value = configuration ? payload : payload?.ok === true ? payload.data : null;
+    if (!Array.isArray(value?.records) || value.records.length > (exporting || !canRead ? 1000 : 100) ||
         (value.next_before !== null && !positive(value.next_before))) return { status: 503 as const };
     const records: ActivityRecord[] = [];
     for (const item of value.records) {

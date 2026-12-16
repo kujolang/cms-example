@@ -1,6 +1,8 @@
 /* eslint-disable @next/next/no-html-link-for-pages, @next/next/no-img-element */
 import type { Metadata } from "next";
 import { getEntryMeta, getEntrySeo, getPage } from "../../../lib/cms";
+import { publishedComposition } from "../../../lib/page-composition.mjs";
+import "../../blocks.css";
 import MarkdownContent from "../../MarkdownContent";
 import SiteFooter from "../../SiteFooter";
 import SiteHeader from "../../SiteHeader";
@@ -24,6 +26,7 @@ export default async function EditorialPage({ params }: PageProps) {
   const page = await getPage((await params).slug);
   if (!page) return <main className="narrow-page"><a className="back-link" href="/">← Field Notes</a><h1>Page not found.</h1></main>;
   const meta = getEntryMeta(page);
+  const design = publishedComposition(meta);
   const coverImage = typeof meta.cover_image === "string" ? meta.cover_image : "/images/field-notes-hero.webp";
 
   return (
@@ -34,7 +37,7 @@ export default async function EditorialPage({ params }: PageProps) {
         <h1>{page.title}</h1>
         <p className="article-deck">{page.excerpt}</p>
         <img className="detail-image" src={coverImage} width="1672" height="941" fetchPriority="high" decoding="async" alt={`Editorial illustration for ${page.title}`} />
-        <MarkdownContent markdown={page.body} />
+        {design ? <div className={`composition ${design.layout}`} dangerouslySetInnerHTML={{ __html: design.html }} /> : <MarkdownContent markdown={page.body} />}
       </article>
       <SiteFooter />
     </main>

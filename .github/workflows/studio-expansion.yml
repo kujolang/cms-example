@@ -1,0 +1,41 @@
+name: Studio integration
+on:
+  push:
+    branches: [codex/cms-expansion-studio]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  studio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: studio
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: kujolang/cms
+          ref: 26c86b39d378e0eae1ed5323aa0862e56c2eebb2
+          path: cms
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '26.13.1'
+      - uses: kujolang/kujo/.github/actions/setup-kujo@22582e7f0111a1005002579b44f5d03cd2ed1c9c
+        id: kujo
+        with:
+          version: v1.2.2
+      - name: Install pinned CMS dependencies
+        env:
+          KUJO_BIN: ${{ steps.kujo.outputs.kujo-path }}
+        run: |
+          git clone --filter=blob:none https://github.com/kujolang/kennel.git "$RUNNER_TEMP/kennel"
+          git -C "$RUNNER_TEMP/kennel" checkout --detach b5e0cf290aa2af7a90b637a7c3bdb4324ea4f66d
+          "$KUJO_BIN" run "$RUNNER_TEMP/kennel/kennel.kujo" --interpreter -- install --project-dir "$GITHUB_WORKSPACE/cms"
+      - name: Check Studio
+        working-directory: studio
+        env:
+          KUJO_BIN: ${{ steps.kujo.outputs.kujo-path }}
+        run: |
+          npm ci --no-fund
+          npm run check

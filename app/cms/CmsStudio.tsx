@@ -2,6 +2,8 @@
 /* eslint-disable @next/next/no-html-link-for-pages, @next/next/no-img-element */
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import CompositionDialog from "./CompositionDialog";
+import "../blocks.css";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -510,6 +512,7 @@ export default function CmsStudio({ view = "dashboard", entryId, userId, initial
         <label><span>Slug</span><div className="slug-field"><span>/</span><input value={form.slug} onChange={(event) => update("slug", slugify(event.target.value))} placeholder="entry-slug" /></div></label>
         <label><span>Excerpt</span><textarea className="studio-excerpt" value={form.excerpt} onChange={(event) => update("excerpt", event.target.value)} placeholder="A concise summary for cards and search." /></label>
       </div>
+      {form.contentType === "page" && <CompositionDialog title={form.title} metadata={form.customMeta} onApply={value => update("customMeta", value)} />}
       <div className="studio-editor-tabs">
         <div><button className={editorMode === "write" ? "active" : ""} type="button" onClick={() => setEditorMode("write")}>Write</button><button className={editorMode === "preview" ? "active" : ""} type="button" onClick={() => setEditorMode("preview")}>Preview</button></div>
         <span>Markdown</span>

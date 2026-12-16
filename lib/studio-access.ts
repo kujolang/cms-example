@@ -10,7 +10,7 @@ export function extensionAccess(permissions: string[], native: boolean): Extensi
   const allows = (key: string) => permissions.some(value => typeof value === "string" &&
     (value === "*" || value === key || (value.endsWith(".*") && key.startsWith(value.slice(0, -1)))));
   const settings = allows("admin.settings");
-  return { plugins: allows("admin.plugins"), themes: settings, ai: settings,
+  return { plugins: allows("admin.plugins"), themes: settings, ai: settings && (native || allows("*")),
     blueprints: allows("*"), models: native && settings && allows("cms.write") };
 }
 

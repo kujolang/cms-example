@@ -1,8 +1,10 @@
+import { canOpenExtension } from "../../../lib/studio-access";
+import { cmsServerRequest } from "../../../lib/cms-server-client";
 import { studioAudit } from "../../../lib/studio-audit";
 import { HttpBodyError, mediaType, readForm, readJsonObject } from "../../../lib/http-body";
-import { authenticateStudioRequest, hasCapability, type CmsCapability } from "../../../lib/cms-auth";
+import { authenticateStudioIdentity, hasCapability, type CmsCapability } from "../../../lib/cms-auth";
 import { createCmsUser, derivePassword, updateCmsUser, updateRegistrationSettings, updateSocialSharingSettings } from "../../../lib/cms-user-store";
-import { cmsStudioRequest, isStudioView, loadStudioData, viewForMutation } from "../../../lib/cms-studio-data";
+import { readStudioAi, cmsStudioRequest, isStudioView, loadStudioData, viewForMutation } from "../../../lib/cms-studio-data";
 
 const MAX_IMAGE_BYTES = 650 * 1024;
 
@@ -34,7 +36,8 @@ function bytesToBase64(bytes: Uint8Array) {
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   if (!sameOrigin(request)) return response("Cross-origin admin requests are not allowed.", 403);
-  const user = await authenticateStudioRequest(request);
+  const identity = await authenticateStudioIdentity(request);
+  const user = identity?.user;
   if (!user) return response("Sign in to access CMS Studio.", 401);
   if (!hasCapability(user, "view_content")) return denied("view_content");
   try {
@@ -55,11 +58,11 @@ export async function GET(request: Request) {
       return response(await cmsRequest(`/v1/seo/entries?${upstreamQuery.toString()}`));
     }
     if (requestUrl.searchParams.get("resource") === "ai") {
-      if (!hasCapability(user, "manage_extensions")) return denied("manage_extensions");
-      const [abilities, connectors, mcp, webmcp, extensions] = await Promise.all([cmsRequest("/v1/abilities"), cmsRequest("/v1/ai/connectors"), cmsRequest("/v1/ai/mcp/tools"), cmsRequest("/v1/webmcp"), cmsRequest("/v1/extensions/ai")]);
-      return response({ abilities, connectors, mcp, webmcp, extensions });
+      if (!user.extensionAccess?.ai || !hasCapability(user, "manage_extensions")) return denied("manage_extensions");
+      return response(await readStudioAi(identity.session));
     }
     const requestedView = requestUrl.searchParams.get("view");
+    if (requestedView && !canOpenExtension(user.extensionAccess, requestedView)) return denied("manage_extensions");
     return response(await loadStudioData(request, user, isStudioView(requestedView) ? requestedView : "dashboard"));
   } catch (error) {
     return response(error instanceof Error ? error.message : "CMS unavailable", 502);
@@ -68,7 +71,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return response("Cross-origin admin requests are not allowed.", 403);
-  const user = await authenticateStudioRequest(request);
+  const identity = await authenticateStudioIdentity(request);
+  const user = identity?.user;
   if (!user) return response("Sign in to access CMS Studio.", 401);
   try {
     const contentType = mediaType(request.headers);
@@ -91,22 +95,22 @@ export async function POST(request: Request) {
 
     const input = await readJsonObject(request, 1024 * 1024);
     if (input.action === "setAbilityState") {
-      if (!hasCapability(user, "manage_extensions")) return denied("manage_extensions");
+      if (!user.extensionAccess?.ai || !hasCapability(user, "manage_extensions")) return denied("manage_extensions");
       const name = String(input.name ?? "").trim();
       if (!/^[a-z0-9_-]+\/[a-z0-9_-]+$/.test(name) || typeof input.enabled !== "boolean") return response("A valid ability name and enabled state are required.", 400);
-      return response(await cmsRequest(`/v1/abilities/${name}`, { method: "PATCH", body: JSON.stringify({ enabled: input.enabled }) }));
+      return response(await cmsServerRequest(`/v1/abilities/${name}`, { session: identity.session, method: "PATCH", body: JSON.stringify({ enabled: input.enabled }) }));
     }
     if (input.action === "setConnectorState") {
-      if (!hasCapability(user, "manage_extensions")) return denied("manage_extensions");
+      if (!user.extensionAccess?.ai || !hasCapability(user, "manage_extensions")) return denied("manage_extensions");
       const key = String(input.key ?? "").trim();
       if (!/^[a-z0-9_-]+$/.test(key) || typeof input.enabled !== "boolean") return response("A valid connector key and enabled state are required.", 400);
-      return response(await cmsRequest(`/v1/ai/connectors/${key}`, { method: "PATCH", body: JSON.stringify({ enabled: input.enabled }) }));
+      return response(await cmsServerRequest(`/v1/ai/connectors/${key}`, { session: identity.session, method: "PATCH", body: JSON.stringify({ enabled: input.enabled }) }));
     }
     if (input.action === "checkConnectorHealth") {
-      if (!hasCapability(user, "manage_extensions")) return denied("manage_extensions");
+      if (!user.extensionAccess?.ai || !hasCapability(user, "manage_extensions")) return denied("manage_extensions");
       const key = String(input.key ?? "").trim();
       if (!/^[a-z0-9_-]+$/.test(key)) return response("A valid connector key is required.", 400);
-      return response(await cmsRequest(`/v1/ai/connectors/${key}/health`, { method: "POST", body: "{}" }));
+      return response(await cmsServerRequest(`/v1/ai/connectors/${key}/health`, { session: identity.session, method: "POST", body: "{}" }));
     }
     if (input.action === "createTaxonomy") {
       if (!hasCapability(user, "manage_taxonomies")) return denied("manage_taxonomies");

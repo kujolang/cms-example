@@ -1,4 +1,4 @@
-import { hasCapability, studioUsersFor, type CmsCapability, type StudioUser } from "./cms-auth";
+import { authenticateStudioIdentity, hasCapability, studioUsersFor, type CmsCapability, type StudioUser } from "./cms-auth";
 import { getRegistrationSettings, getSocialSharingSettings, listCmsRoles } from "./cms-user-store";
 import { cmsServerRequest } from "./cms-server-client";
 import { localizationWorkspaceAvailable, localizationWorkspacePath } from "./localization-workspace";
@@ -116,6 +116,18 @@ const needsTaxonomies = new Set<StudioView>(["content", "new", "edit", "taxonomi
 const needsAuthors = new Set<StudioView>(["new", "edit"]);
 const needsUsers = new Set<StudioView>(["users", "userNew", "userEdit"]);
 
+// Per-operator discovery must never use the path-only shared read cache.
+export async function readStudioAi(session: string): Promise<AiControlPlane> {
+  const [abilities, connectors, mcp, webmcp, extensions] = await Promise.all([
+    cmsServerRequest<AiControlPlane["abilities"]>("/v1/abilities", { session }),
+    cmsServerRequest<AiControlPlane["connectors"]>("/v1/ai/connectors", { session }),
+    cmsServerRequest<AiControlPlane["mcp"]>("/v1/ai/mcp/tools", { session }),
+    cmsServerRequest<AiControlPlane["webmcp"]>("/v1/webmcp", { session }),
+    cmsServerRequest<AiControlPlane["extensions"]>("/v1/extensions/ai", { session }),
+  ]);
+  return { abilities, connectors, mcp, webmcp, extensions };
+}
+
 export async function loadStudioData(request: Request, currentUser: StudioUser, view: StudioView = "dashboard"): Promise<StudioData> {
   const [entries, contentTypes, taxonomies, media, navigation, configuredUsers, rolesAndRegistration, socialSharing, seoReport, ai, extensions, localizationWorkspace, operatorNavigation] = await Promise.all([
     needsEntries.has(view) ? cmsStudioRequest<{ items: Entry[] }>("/v1/entries?include=terms&limit=200&sort_by=updated_at&sort_dir=desc") : null,
@@ -127,13 +139,11 @@ export async function loadStudioData(request: Request, currentUser: StudioUser, 
     needsUsers.has(view) && hasCapability(currentUser, "manage_users") ? Promise.all([listCmsRoles(), getRegistrationSettings()]) : null,
     view === "seo" && hasCapability(currentUser, "manage_seo") ? getSocialSharingSettings() : null,
     view === "seo" && hasCapability(currentUser, "manage_seo") ? cmsStudioRequest<SeoReport>("/v1/seo/entries?limit=25&offset=0&sort_by=updated_at&sort_dir=desc") : null,
-    view === "ai" && currentUser.extensionAccess?.ai && hasCapability(currentUser, "manage_extensions") ? Promise.all([
-      cmsStudioRequest<AiControlPlane["abilities"]>("/v1/abilities"),
-      cmsStudioRequest<AiControlPlane["connectors"]>("/v1/ai/connectors"),
-      cmsStudioRequest<AiControlPlane["mcp"]>("/v1/ai/mcp/tools"),
-      cmsStudioRequest<AiControlPlane["webmcp"]>("/v1/webmcp"),
-      cmsStudioRequest<AiControlPlane["extensions"]>("/v1/extensions/ai"),
-    ]) : null,
+    view === "ai" && currentUser.extensionAccess?.ai && hasCapability(currentUser, "manage_extensions")
+      ? authenticateStudioIdentity(request).then(identity => {
+          if (!identity?.user.extensionAccess?.ai || identity.user.id !== currentUser.id) return null;
+          return readStudioAi(identity.session);
+        }) : null,
     (view === "themes" || view === "plugins") && hasCapability(currentUser, "manage_extensions") ? Promise.all([
       cmsStudioRequest<ExtensionData["catalog"]>("/v1/extensions/manage"),
       cmsStudioRequest<ExtensionData["contracts"]>("/v1/extensions/contracts"),
@@ -162,7 +172,7 @@ export async function loadStudioData(request: Request, currentUser: StudioUser, 
     socialSharing,
     navigation: contributions,
     seoReport,
-    ai: ai ? { abilities: ai[0], connectors: ai[1], mcp: ai[2], webmcp: ai[3], extensions: ai[4] } : null,
+    ai,
     extensions: extensions ? extensionLibrary(...extensions, currentUser.extensionAccess) : null,
   };
 }

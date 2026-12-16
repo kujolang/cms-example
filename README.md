@@ -277,3 +277,13 @@ for connectivity. These have separate meanings. The supplied payment services
 still require test credentials.
 
 In Content, choose **Rename a model field** for a custom model with a portable field definition. A native administrator with CMS write access can preview the number of records checked and affected. Apply uses the reviewed digest. Changes to model or entry data require a fresh preview. CMS records the previous entry values in revisions. To reverse the rename, reload models, preview the opposite direction and review the new counts. External templates and integrations need their own updates. This workflow covers top-level keys in models with up to 500 entries and 4 MiB of metadata.
+
+### Scoped administration
+
+Studio separates plugin management (admin.plugins) from theme and connector
+management (admin.settings). A plugin runtime probe requires both. Native AI
+discovery and connector changes use the signed-in CMS session. Studio does
+not share discovery responses between operators. Platform identities without
+a native session need full site permission for AI administration. Blueprints
+require full site permission. Model changes require a native settings
+administrator with cms.write.

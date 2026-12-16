@@ -144,3 +144,38 @@ test("Studio previews model impact, rejects stale approval and reverses a field 
   assert.equal((await run(undo.plan_sha256,true)).status,200);
   assert.deepEqual(await fields(),{room:"North"});
 });
+
+test("Studio respects native plugin and settings roles during discovery, refresh and revocation", async t => {
+  const { fixtureCms } = await import(pathToFileURL(join(process.env.CMS_REPO, "ecosystem/blueprints/fixture.mjs")));
+  const { GET: library } = await import("../app/api/cms/extensions/route.ts");
+  const { base, env, request } = await fixtureCms(t);
+  Object.assign(process.env, env);
+  for (const permission of ["admin.plugins", "admin.settings"]) {
+    const role_key = permission.replace(".", "_");
+    await request("/v1/auth/roles", { payload: { role_key, name: role_key, permissions: ["cms.read", permission] } });
+    const user = await request("/v1/users", { payload: { role_key, username: role_key, display_name: role_key,
+      email: role_key+"@example.test", status:"active", password_hash:randomBytes(32).toString("hex"),
+      password_salt:randomBytes(32).toString("hex") } });
+    const session = (await request("/v1/auth/sessions", {payload:{ user_id:user.id }})).session.token;
+    const headers = { Cookie:"kujo_cms_session="+session, Origin:"https://studio.example.test", "Content-Type":"application/json" };
+    const incoming = (suffix, body) => new Request("https://studio.example.test/api/cms"+suffix,
+      { headers, ...(body && { method:"POST", body:JSON.stringify(body) }) });
+    const plugins = permission === "admin.plugins";
+    const roster = await library(incoming("/extensions"));
+    assert.equal(roster.status, 200);
+    assert.deepEqual((await roster.json()).data.catalog[plugins ? "themes" : "plugins"], []);
+    assert.equal((await studioGet(incoming("?view="+(plugins?"themes":"plugins")))).status, 403);
+    const ai = await studioGet(incoming("?resource=ai"));
+    assert.equal(ai.status, plugins ? 403 : 200);
+    if (plugins) {
+      for (const action of ["setAbilityState","setConnectorState","checkConnectorHealth"]) {
+        assert.equal((await POST(incoming("",{action,key:"fixture",name:"cms/site-info",enabled:false}))).status,403);
+      }
+    } else {
+      const native = await fetch(base+"/v1/ai/mcp/tools",{headers:{"X-CMS-Session":session}});
+      assert.deepEqual((await ai.json()).data.mcp.tools, (await native.json()).data.tools);
+    }
+    await fetch(base+"/v1/auth/session",{method:"DELETE",headers:{"X-CMS-Session":session}});
+    assert.equal((await library(incoming("/extensions"))).status,401);
+  }
+});

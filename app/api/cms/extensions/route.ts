@@ -201,7 +201,9 @@ export async function POST(request: Request) {
       return reply({ id, status });
     }
     if (input.action === "checkPluginRuntime") {
-      if (!hasNativePermission(auth.identity, "admin.settings")) return reply("Your account cannot check plugin runtime.", 403);
+      if (!auth.identity.user.extensionAccess?.ai || !auth.identity.user.extensionAccess.plugins) {
+        return reply("Plugin runtime checks require both plugin and connector administration.", 403);
+      }
       const session = auth.identity.session;
       const signal = AbortSignal.timeout(12_000);
       const registry = await cmsRequest<ExtensionData["catalog"]>("/v1/extensions/manage", { signal, session });

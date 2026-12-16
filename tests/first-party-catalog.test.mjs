@@ -229,6 +229,7 @@ test("extension writes require kind-specific native permission and forward the v
   assert.equal((await upload("theme-manager")).status, 403);
   assert.equal((await upload("theme-manager", "theme")).status, 400);
   assert.equal((await upload("no-read-manager")).status, 403);
+  assert.equal((await action("checkPluginRuntime", "theme-manager")).status, 403);
   assert.equal((await action("activateTheme", "plugin-manager")).status, 403);
   assert.equal((await action("setPluginStatus", "theme-manager")).status, 403);
   assert.deepEqual(calls, []);

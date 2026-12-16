@@ -74,12 +74,15 @@ test("the host Translation Status workspace exposes only native authorized local
     status: "active", config: { package_manifest: installed.manifest, package: installed.package, storage: installed.storage,
       settings: { service_url: "http://127.0.0.1:1" } },
   });
-  const seeded = await Promise.all([["en", "published"], ["fr", "draft"]].map(([locale, status]) =>
-    request("/v1/entries", { payload: {
+  // Serialize writes to the same localization group to avoid a fixture conflict.
+  const seeded = [];
+  for (const [locale, status] of [["en", "published"], ["fr", "draft"]]) {
+    seeded.push(await request("/v1/entries", { payload: {
       title: "Private native title " + locale, status, slug: "fixture-translation-" + locale, content_type_key: "article",
       body: "Private body must stay out of Studio status output.",
       meta: { localization: { schema: "kujo.cms.localization/v1", group: "coast", locale } },
-    } })));
+    } }));
+  }
   assert.equal(seeded.length, 2);
 
   const forbidden = new URLSearchParams({ type: "article", group: "../admin", service: "https://untrusted.example.test" });

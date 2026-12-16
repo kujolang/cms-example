@@ -237,7 +237,7 @@ export async function readPluginQueue(request:Request,key:string) {
     if(!catalog.plugins?.some(item=>item.status==="active"&&item.manifest?.key===key))return {status:404};
     const response=await fetch(new URL(queues[key][0],origin),{
       headers:key==="commerce"?{}:{Authorization:"Bearer "+session.token},
-      cache:"no-store",redirect:"error",signal:AbortSignal.timeout(8000)
+      cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(8000)
     });
     if(!response.ok||mediaType(response.headers)!=="application/json"){
       await response.body?.cancel();

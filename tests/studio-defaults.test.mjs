@@ -113,3 +113,34 @@ test("account choices use a native session and reject stale consent before withd
   assert.equal((await write(first.revision,[])).status,200);
   assert.ok((await (await current()).json()).purposes.every(p=>!p.enabled));
 });
+
+test("Studio previews model impact, rejects stale approval and reverses a field rename", async t=>{
+  const {fixtureCms}=await import(pathToFileURL(join(process.env.CMS_REPO,"ecosystem/blueprints/fixture.mjs")));
+  const {request,env}=await fixtureCms(t);
+  Object.assign(process.env,env);
+  const actor=await request("/v1/users",{payload:{username:"schema_admin",email:"model@example.test",display_name:"Model admin",
+    role_key:"super_admin",status:"active",password_hash:randomBytes(32).toString("hex"),password_salt:randomBytes(32).toString("hex")}});
+  const session=(await request("/v1/auth/sessions",{payload:{user_id:actor.id}})).session.token;
+  const {POST:rename}=await import("../app/api/cms/models/rename/route.ts");
+  const model=await request("/v1/content-types",{payload:{type_key:"workshop",label:"Workshops",singular_label:"Workshop",
+    supports:{custom_fields:{schema:"kujo.cms.custom-fields/v1",fields:{room:{type:"text"}}}}}});
+  const add=slug=>request("/v1/entries",{payload:{content_type_key:"workshop",slug,title:"Open house",body:"Visit",
+    status:"draft",meta:{custom_fields:{room:"North"}}}});
+  const entry=await add("open-house");
+  const run=(expected_plan,reverse=false,origin="https://studio.example.test")=>rename(new Request("https://studio.example.test/api/cms/models/rename",{
+    method:"POST",headers:{Cookie:"kujo_cms_session="+session,Origin:origin,"Content-Type":"application/json"},
+    body:JSON.stringify({id:model.id,from:reverse?"venue":"room",to:reverse?"room":"venue",expected_plan})}));
+  assert.equal((await run(undefined,false,"https://other.example.test")).status,403);
+  const first=await (await run()).json();
+  assert.equal(first.affected,1);
+  await add("second-house");
+  assert.equal((await run(first.plan_sha256)).status,409);
+  const next=await (await run()).json();
+  assert.equal(next.affected,2);
+  assert.equal((await (await run(next.plan_sha256)).json()).applied,true);
+  const fields=async()=>JSON.parse((await request("/v1/entries/"+entry.id)).meta_json).custom_fields;
+  assert.deepEqual(await fields(),{venue:"North"});
+  const undo=await (await run(undefined,true)).json();
+  assert.equal((await run(undo.plan_sha256,true)).status,200);
+  assert.deepEqual(await fields(),{room:"North"});
+});

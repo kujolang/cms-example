@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-html-link-for-pages, @next/next/no-img-element */
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import FieldRename from "./FieldRename";
 import ModelDesigner from "./ModelDesigner";
 import { designFallback } from "../../lib/page-composition.mjs";
 import RevisionHistory from "./RevisionHistory";
@@ -636,7 +637,7 @@ export default function CmsStudio({ view = "dashboard", entryId, userId, initial
           <section className="dashboard-metrics"><article><IconFileText size={22} /><b>{studio?.entries.length ?? 0}</b><span>Total content</span></article><article><IconExternalLink size={22} /><b>{publishedCount}</b><span>Published</span></article><article><IconEdit size={22} /><b>{draftCount}</b><span>Drafts</span></article><article><IconChartDots3 size={22} /><b>{seoReadyCount}</b><span>SEO ready</span></article></section>
           <section className="dashboard-panel"><div className="panel-heading"><div><p className="eyebrow">Recently updated</p><h2>Content</h2></div><Link href="/cms/content">View all <IconChevronRight size={17} /></Link></div>{contentList(true)}</section>
         </div></>}
-        {view === "content" && <>{header("Manage the publication", "Content")} {can("manage_extensions") && <ModelDesigner />} {contentList()}</>}
+        {view === "content" && <>{header("Manage the publication", "Content")} {can("manage_extensions") && <><ModelDesigner /><FieldRename models={studio.contentTypes} /></>} {contentList()}</>}
         {(view === "new" || view === "edit") && <>{header("Content", view === "new" ? "New content" : "Edit content", false)}<div className="editor-breadcrumb"><Link href="/cms/content">Content</Link><IconChevronRight size={15} /><span>{view === "new" ? "New" : form.title || "Loading"}</span></div>{editor}</>}
         {view === "taxonomies" && <>{header("Organize the publication", "Taxonomies", false)}
           {can("manage_taxonomies") && <section className="create-taxonomy-panel"><div><p className="eyebrow">Custom structure</p><h2>Create a taxonomy</h2><p>Add a reusable classification such as Region, Audience, Format, or Product.</p></div><div className="taxonomy-form"><label><span>Name</span><input value={newTaxonomy.label} onChange={(event) => setNewTaxonomy((current) => ({ ...current, label: event.target.value, key: current.key || slugify(event.target.value).replace(/-/g, "_") }))} placeholder="Audience" /></label><label><span>API key</span><input value={newTaxonomy.key} onChange={(event) => setNewTaxonomy((current) => ({ ...current, key: slugify(event.target.value).replace(/-/g, "_") }))} placeholder="audience" /></label><label className="wide"><span>Description</span><input value={newTaxonomy.description} onChange={(event) => setNewTaxonomy((current) => ({ ...current, description: event.target.value }))} placeholder="Who this content is intended for" /></label><label className="hierarchy-toggle"><input type="checkbox" checked={newTaxonomy.hierarchical} onChange={(event) => setNewTaxonomy((current) => ({ ...current, hierarchical: event.target.checked }))} /><span>Allow parent and child terms</span></label><button className="button" type="button" onClick={() => void createTaxonomy()}><IconPlus size={18} /><span>Create taxonomy</span></button></div></section>}

@@ -221,7 +221,7 @@ The backend repository remains the source of truth for API behavior and its rele
 
 ### Included in Studio
 
-Pair this branch with kujolang/cms at ca7b956 or its compatible successors. Use the editor, SEO and Activity screens directly. The plugin browser omits standalone editions of included features. Existing ZIP installations still have settings, disable and rollback controls. Visitor sharing is separate from the optional Social Publisher service. A fresh CMS seeds an inactive Analytics Connector record. It does not start analytics collection.
+Pair this branch with kujolang/cms at de103c4 or its compatible successors. Use the editor, SEO and Activity screens directly. The plugin browser omits standalone editions of included features. Existing ZIP installations still have settings, disable and rollback controls. Visitor sharing is separate from the optional Social Publisher service. A fresh CMS seeds an inactive Analytics Connector record. It does not start analytics collection.
 
 - **Content** includes a model designer, typed entry fields, draft pattern files, media selection, cover descriptions, scheduling and preview diagnostics. Native CMS administrators with write access can create models. The editor supports groups and repeaters defined through the API in addition to the eight types offered by the designer.
 - **Pages** include a visual editor. Apply changes in the builder, then save in Studio. For a new design, the editor can generate plain fallback copy from the blocks. Handwritten fallback text takes priority. Review the last ten snapshots in Revision history using a native session with CMS write access. Loading one stages content and metadata. It preserves the current URL, author, taxonomy and publication settings until you decide to save.
@@ -275,3 +275,5 @@ the Newsletter service.
 Use Plugins → Review setup for the installed configuration and Check runtime
 for connectivity. These have separate meanings. The supplied payment services
 still require test credentials.
+
+In Content, choose **Rename a model field** for a custom model with a portable field definition. A native administrator with CMS write access can preview the number of records checked and affected. Apply uses the reviewed digest. Changes to model or entry data require a fresh preview. CMS records the previous entry values in revisions. To reverse the rename, reload models, preview the opposite direction and review the new counts. External templates and integrations need their own updates. This workflow covers top-level keys in models with up to 500 entries and 4 MiB of metadata.

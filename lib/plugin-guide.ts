@@ -20,7 +20,7 @@ const notices = new Map([
   ["backup_restore","Snapshots cover the CMS database. Back up uploads and connector stores separately."],
   ["privacy_manager","Erasure covers local consent history. Track requests for other stores and backups separately."],
   ["content_blocks","Public block rendering is built in. Use the package for other frontends."],
-  ["content_models","Create models in Content. Use the separate tooling to plan schema migrations."],
+  ["content_models","Create models and preview field renames in Content."],
   ["custom_fields","Typed fields are built into the editor. Use this service for separate validation workflows."],
   ["content_templates","Draft pattern files are built in. This package provides shared template workflows."],
   ["schema_builder","Basic article and page structured data is included. Check for duplicate entities before adding other types."],

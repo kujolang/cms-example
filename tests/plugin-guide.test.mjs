@@ -19,3 +19,13 @@ test("the setup projection fails closed on identity mismatches and exposes only 
   assert.equal(report.abilities,1);
   assert.doesNotMatch(JSON.stringify(report),/sensitive|private/);
 });
+
+test("every shipped theme and plugin has its own operator check",async()=>{
+  const {themeChecks,pluginChecks}=await import("../lib/extension-checks.ts");
+  const {missions}=JSON.parse(await readFile((process.env.CMS_REPO || "../cms")+"/ecosystem/mission.json"));
+  for(const [kind,checks] of [["theme",themeChecks],["plugin",pluginChecks]]){
+    assert.deepEqual([...checks.keys()].sort(),missions.filter(item=>item.kind===kind).map(item=>item.release.key).sort());
+    assert.equal(new Set(checks.values()).size,checks.size);
+    for(const task of checks.values())assert.ok(task.length>40);
+  }
+});

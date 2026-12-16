@@ -12,6 +12,7 @@ import {
   IconX,
 } from "@tabler/icons-react";
 
+import { themeChecks, pluginChecks } from "../../lib/extension-checks";
 import { noticeFor, suiteFor, suites, type Setup } from "../../lib/plugin-guide";
 import ExtensionCatalog from "./ExtensionCatalog";
 import type { AvailableCatalog, CatalogEntry } from "../../lib/first-party-catalog";
@@ -338,6 +339,7 @@ export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData 
           const tags = kind === "theme" ? item.manifest.supports ?? [] : item.manifest.capabilities ?? [];
           const canCheck = kind === "plugin" && active && ["connector", "hybrid"].includes(item.manifest.runtime ?? "");
           const check = checks[item.id];
+          const task = (kind === "theme" ? themeChecks : pluginChecks).get(item.manifest.key);
           const artwork = item.manifest.admin?.icon || (item.manifest.key === "field_notes" ? "/images/field-notes-hero.webp" : "");
           return <article className={`extension-card ${active ? "active" : ""}`} key={`${kind}-${item.id}`}
             id={kind === "plugin" ? "plugin-settings-" + item.manifest.key : undefined}>
@@ -360,6 +362,7 @@ export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData 
                 {noticeFor(item.manifest.key) && <p>{noticeFor(item.manifest.key)}</p>}
                 <SetupPanel key={item.manifest.key + item.status + refreshKey} plugin={item.manifest.key} />
               </>}
+              {task && <details className="extension-receipt"><summary>What to check on a test site</summary><p>{task}</p></details>}
               <ExtensionSettingsPanel kind={kind} id={item.id} name={item.manifest.name} />
               {canCheck && check && <div role="status">
                 {check.connectors.length ? <ul>{check.connectors.map(connector => <li key={connector.key}>{connector.label} · {connector.status}</li>)}</ul> : "No runtime connectors are registered."}

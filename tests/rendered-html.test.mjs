@@ -296,7 +296,7 @@ test("built-in Studio tools publish a block page and serve a renamed address", a
     assert.equal(response.status,200,path+" status "+response.status);
     return response.text();
   };
-  assert.match(await open("/cms/plugins"),/Included in Studio/);
+  assert.doesNotMatch(await open("/cms/plugins"),/Included in Studio|No plugin installation required/);
   assert.match(await open("/cms/content/new?model=page"),/Open Page Builder/);
   assert.match(await open("/cms/seo"),/Audit published copy and internal links/);
   assert.match(await open("/cms/activity"),/CMS audit events/);

@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
-import { suiteFor, noticeFor } from "../../lib/plugin-guide";
+import { offeredInStudio, suiteFor, noticeFor } from "../../lib/plugin-guide";
 import { useEffect, useState } from "react";
 import { IconDownload, IconExternalLink } from "@tabler/icons-react";
 import type { InstalledExtension } from "../../lib/cms-studio-data";
@@ -39,7 +39,7 @@ export default function ExtensionCatalog({
     return () => controller.abort();
   }, [load, refreshKey]);
 
-  const packages = result?.packages.filter((entry) => entry.kind === catalogKind) ?? [];
+  const packages = result?.packages.filter((entry) => entry.kind === catalogKind && offeredInStudio(entry)) ?? [];
   const categories = [...new Set(packages.map((entry) => entry.category))].sort();
   const terms = query.trim().toLowerCase().split(/\s+/);
   const matches = packages.filter((entry) =>

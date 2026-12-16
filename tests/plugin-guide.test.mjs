@@ -29,3 +29,16 @@ test("every shipped theme and plugin has its own operator check",async()=>{
     for(const task of checks.values())assert.ok(task.length>40);
   }
 });
+
+test("the plugin browser omits standalone Studio editions without hiding independent services",async()=>{
+  const {offeredInStudio}=await import("../lib/plugin-guide.ts");
+  const {missions}=JSON.parse(await readFile((process.env.CMS_REPO || "../cms")+"/ecosystem/mission.json"));
+  const packages=missions.filter(item=>item.kind==="plugin").map(item=>({kind:item.kind,key:item.release.key}));
+  assert.equal(packages.filter(offeredInStudio).length,38);
+  for(const key of ["seo_toolkit","search","activity_log","page_builder","content_models","media_manager",
+    "content_blocks","custom_fields","content_templates","schema_builder","accessibility","redirect_manager"]){
+    assert.equal(offeredInStudio({kind:"plugin",key}),false);
+    assert.ok(offeredInStudio({kind:"theme",key}));
+  }
+  for(const key of ["social_publisher","privacy_manager","forms_builder","analytics","third_party"])assert.ok(offeredInStudio({kind:"plugin",key}));
+});

@@ -54,12 +54,12 @@ export function setupReport(key: string, value: unknown): Setup {
   return {actions:[...actions],abilities:state.declared_abilities.length,connectors:state.declared_connectors.length};
 }
 
-// This describes features shipped in Studio independently of the catalog and installed packages.
-export const studioDefaults = [
-  {title:"Visual page design",href:"/cms/content/new?model=page",description:"Arrange blocks, style a page, check accessibility and reuse a draft pattern."},
-  {title:"Models and fields",href:"/cms/content",description:"Create a content model and edit typed fields. Creating models requires a native administrator session."},
-  {title:"Publishing",href:"/cms/content",description:"Edit a draft, choose media, add alt text, schedule publication and preview revisions. Previous published URLs can follow a renamed entry."},
-  {title:"SEO and sharing",href:"/cms/seo",description:"Edit metadata, check copy and internal links, or choose visitor sharing options. Public articles and pages include structured data."},
-  {title:"Site search",href:"/",description:"Find published articles and pages from the site header."},
-  {title:"Activity",href:"/cms/activity",description:"Review CMS events with a native activity permission. Export requires separate access."},
-];
+// Standalone editions remain valid dependencies and can still be managed after ZIP installation.
+const studioEditions = new Set([
+  "content_blocks", "page_builder", "custom_fields", "content_models", "content_templates", "media_manager",
+  "redirect_manager", "seo_toolkit", "schema_builder", "search", "accessibility", "activity_log",
+]);
+
+export function offeredInStudio(item: { kind: string; key: string }) {
+  return item.kind !== "plugin" || !studioEditions.has(item.key);
+}

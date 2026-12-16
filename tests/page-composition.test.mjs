@@ -38,3 +38,17 @@ test("field editor enforces typed model rules and repeater uniqueness",()=>{
   assert.throws(()=>validateFields(definition,{seats:2,people:[{name:"A"},{name:"A"}]}));
   assert.equal(validateFields(definition,{seats:2,people:[{name:" A "}]}).values.people[0].name,"A");
 });
+
+import {indexPolicy,newsletterLink,structuredEntry} from "../lib/publication.mjs";
+
+test("public metadata respects robots, safely serializes text and excludes private signup parameters",()=>{
+  const entry={status:"published",content_type_key:"article",title:"Notes <today>"};
+  const seo={robots:indexPolicy({}),schemaType:"BlogPosting"};
+  const text=structuredEntry(entry,seo);
+  assert.equal(JSON.parse(text).headline,entry.title);
+  assert.ok(!text.includes("<"));
+  assert.equal(structuredEntry(entry,{...seo,robots:indexPolicy({robots:"NOINDEX,follow"})}),null);
+  assert.equal(structuredEntry({...entry,status:"draft"},seo),null);
+  assert.equal(newsletterLink("https://newsletter.example/subscribe"),"https://newsletter.example/subscribe");
+  assert.equal(newsletterLink("https://newsletter.example/subscribe?private=1"),"");
+});

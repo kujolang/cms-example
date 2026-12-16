@@ -250,3 +250,21 @@ configured forms, published state, submission volume, pending review and
 failed notifications. Form authoring and review of individual submissions
 remain in the protected Forms Builder service. The Studio report receives
 only aggregate counts. The sidebar entries follow the enabled CMS abilities.
+
+### Publishing with the expansion Studio
+
+Choose Page in the content editor, open Page Builder, then apply your design
+and save the page in Studio. Markdown remains the fallback. Template exports
+include the authored content and design, so keep private drafts private.
+Import a pattern on a new entry of the same type. Typed fields come from
+the selected model. Preview includes an on-demand accessibility review.
+
+Set CMS_NEWSLETTER_SIGNUP_URL to the public HTTPS subscription page of your
+Newsletter service, for example https://newsletter.example.org/subscribe.
+Leave it unset to show that signup is unavailable. No credentials, fragments
+or tracking parameters belong in this setting. Email confirmation runs on
+the Newsletter service.
+
+Use Plugins → Review setup for the installed configuration and Check runtime
+for connectivity. These have separate meanings. The supplied payment services
+still require test credentials.

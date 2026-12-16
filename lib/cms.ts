@@ -1,3 +1,4 @@
+import { indexPolicy } from "./publication.mjs";
 import { fetchCms, readCmsResponse } from "./cms-server-client";
 
 type CmsEnvelope<T> = {
@@ -118,6 +119,7 @@ export function getEntrySeo(entry: CmsEntry) {
     image: typeof seo.og_image_url === "string" && seo.og_image_url
       ? seo.og_image_url
       : typeof meta.cover_image === "string" ? meta.cover_image : "",
+    robots: indexPolicy(seo),
     schemaType: typeof seo.schema_type === "string" ? seo.schema_type : "",
   };
 }

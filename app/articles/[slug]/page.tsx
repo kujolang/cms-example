@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-html-link-for-pages, @next/next/no-img-element */
+import { newsletterLink, structuredEntry } from "../../../lib/publication.mjs";
 import type { Metadata } from "next";
 import { formatCmsDate, getArticle, getEntryMeta, getEntrySeo } from "../../../lib/cms";
 import { getSocialSharingSettings } from "../../../lib/cms-user-store";
@@ -16,6 +17,7 @@ export async function generateMetadata({ params }: ArticlePageProps): Promise<Me
 
   const seo = getEntrySeo(article);
   return {
+    robots: seo.robots,
     title: seo.title,
     description: seo.description,
     alternates: seo.canonicalUrl ? { canonical: seo.canonicalUrl } : undefined,
@@ -38,12 +40,14 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
   }
 
   const meta = getEntryMeta(article);
+  const structured = structuredEntry(article, getEntrySeo(article));
   const coverImage = typeof meta.cover_image === "string" ? meta.cover_image : "/images/clarity-context-control.webp";
   const sharing = await getSocialSharingSettings().catch(() => ({ networks: ["x", "linkedin", "facebook", "bluesky", "reddit", "whatsapp", "email", "pinterest"], content_types: ["article"], accounts: {} }));
 
   return (
     <main>
       <SiteHeader />
+      {structured && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structured }} />}
       <article className="article-detail">
         <a className="back-link" href="/articles">← All articles</a>
         {article.terms?.[0]?.name && <p className="eyebrow">{article.terms[0].name}</p>}
@@ -56,7 +60,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
         <p className="article-deck">{article.excerpt}</p>
         <MarkdownContent markdown={article.body} />
         {sharing.content_types.includes("article") && <ShareLinks title={article.title} networks={sharing.networks} accounts={sharing.accounts} />}
-        <NewsletterBox />
+        <NewsletterBox href={newsletterLink(process.env.CMS_NEWSLETTER_SIGNUP_URL)} />
       </article>
       <SiteFooter />
     </main>

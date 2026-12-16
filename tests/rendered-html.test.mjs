@@ -80,6 +80,9 @@ test("server-renders the CMS console, article details, and standalone pages", as
   assert.match(articleHtml, /A CMS that stays out of the frontend/);
   assert.match(articleHtml, /Keep control where it belongs/);
   assert.match(articleHtml, /Share this article/);
+  for (const html of [articleHtml,pageHtml]) {
+    assert.equal(html.match(/<script type="application\/ld\+json"/g)?.length, 1);
+  }
   assert.match(articleHtml, /Share via email/);
   assert.match(articleHtml, /Useful ideas, delivered without the noise/);
   assert.doesNotMatch(articleHtml, /Published article/);

@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-html-link-for-pages, @next/next/no-img-element */
+import { structuredEntry } from "../../../lib/publication.mjs";
 import type { Metadata } from "next";
 import { getEntryMeta, getEntrySeo, getPage } from "../../../lib/cms";
 import { publishedComposition } from "../../../lib/page-composition.mjs";
@@ -14,11 +15,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!page) return { title: "Page not found" };
   const seo = getEntrySeo(page);
   return {
+    robots: seo.robots,
     title: seo.title,
     description: seo.description,
     alternates: seo.canonicalUrl ? { canonical: seo.canonicalUrl } : undefined,
-    openGraph: { title: seo.title, description: seo.description, images: seo.image ? [seo.image] : [] },
-    twitter: { card: "summary_large_image", title: seo.title, description: seo.description, images: seo.image ? [seo.image] : [] },
+    openGraph: { title: seo.socialTitle, description: seo.socialDescription, images: seo.image ? [seo.image] : [] },
+    twitter: { card: "summary_large_image", title: seo.socialTitle, description: seo.socialDescription, images: seo.image ? [seo.image] : [] },
   };
 }
 
@@ -27,11 +29,13 @@ export default async function EditorialPage({ params }: PageProps) {
   if (!page) return <main className="narrow-page"><a className="back-link" href="/">← Field Notes</a><h1>Page not found.</h1></main>;
   const meta = getEntryMeta(page);
   const design = publishedComposition(meta);
+  const structured = structuredEntry(page, getEntrySeo(page));
   const coverImage = typeof meta.cover_image === "string" ? meta.cover_image : "/images/field-notes-hero.webp";
 
   return (
     <main>
       <SiteHeader />
+      {structured && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structured }} />}
       <article className="article-detail page-detail">
         <a className="back-link" href="/">← Field Notes</a>
         <h1>{page.title}</h1>

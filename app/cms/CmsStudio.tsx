@@ -63,6 +63,7 @@ type FormState = {
   publishAt: string;
   unpublishAt: string;
   coverImage: string;
+  savedSeo: Record<string, unknown>;
   seoTitle: string;
   seoDescription: string;
   canonicalUrl: string;
@@ -85,6 +86,7 @@ const emptyForm = (contentType = "article"): FormState => ({
   publishAt: "",
   unpublishAt: "",
   coverImage: "",
+  savedSeo: {},
   seoTitle: "",
   seoDescription: "",
   canonicalUrl: "",
@@ -119,6 +121,7 @@ function formFromEntry(entry: Entry): FormState {
     publishAt: toDateTimeLocal(entry.published_at),
     unpublishAt: toDateTimeLocal(entry.unpublish_at),
     coverImage: String(meta.cover_image ?? ""),
+    savedSeo: seo,
     seoTitle: String(seo.title ?? ""),
     seoDescription: String(seo.description ?? ""),
     canonicalUrl: String(seo.canonical_url ?? ""),
@@ -325,6 +328,7 @@ export default function CmsStudio({ view = "dashboard", entryId, userId, initial
       cover_image: form.coverImage,
       reading_time: form.readingTime,
       seo: {
+        ...form.savedSeo,
         title: form.seoTitle,
         description: form.seoDescription,
         canonical_url: form.canonicalUrl,

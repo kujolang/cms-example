@@ -223,3 +223,23 @@ test("replacement binds the installed plugin, pinned ZIP and approved revision t
     assert.equal(JSON.parse(calls.at(-1).body).install_only, true);
   } finally { upstreamStatus = 200; calls.length = 0; permissions = ["admin.*"]; }
 });
+
+test("model creation validates fields and forwards only a scoped native session", async () => {
+  const { POST: create } = await import("../app/api/cms/models/route.ts");
+  const body = { type_key: "event", label: "Events", singular_label: "Event", fields: { date: { type: "date" } } };
+  const submit = (payload = body, origin = "https://studio.example.test") =>
+    create(request({ body: payload, signed: false, origin, cookie: "kujo_cms_session=" + session }));
+  try {
+    assert.equal((await submit()).status, 403);
+    permissions = ["admin.settings", "cms.write"];
+    assert.equal((await submit(body, "https://other.example.test")).status, 403);
+    assert.equal((await submit({ ...body, fields: { date: { type: "bad" } } })).status, 400);
+    assert.deepEqual(calls, []);
+    assert.equal((await submit()).status, 201);
+    const [created] = calls.splice(0);
+    assert.equal(created.path, "/v1/content-types");
+    assert.equal(created.session, session);
+    assert.equal(created.bearer, null);
+    assert.deepEqual(JSON.parse(created.body).supports.custom_fields.fields, body.fields);
+  } finally { permissions = ["admin.*"]; }
+});

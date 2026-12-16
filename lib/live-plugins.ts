@@ -372,6 +372,9 @@ export const operations: Record<string, Operation[]> = {
       "record at:datetime",
       (v) => ({ at: new Date(v.at).toISOString() }),
     ),
+    read("Delivery report", "/v1/campaigns/:record", "record"),
+    read("Review audience", "/v1/campaigns/:record/preview", "record"),
+    write("Process due deliveries", "/v1/work", "", () => undefined),
   ],
   page_builder: [
     draft("page"),
@@ -381,6 +384,7 @@ export const operations: Record<string, Operation[]> = {
     read("Reconciliation queue", "/v1/admin/reconciliation"),
     read("Payment totals", "/v1/admin/summary"),
     write("Reconcile order", "/v1/admin/reconcile", "order_id"),
+    write("Reconcile refund", "/v1/admin/reconcile-refund", "request_id"),
   ],
   performance: [
     read("Performance report", "/v1/report"),
@@ -519,6 +523,19 @@ function importBatch(source: string) {
     throw Error("Choose one batch");
   return Array.isArray(value) ? value[0] : value;
 }
+// datetime-local is a wall time in the operator's browser, never the Worker's zone.
+export function localInstant(value: string) {
+  const date = new Date(value);
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  if (
+    !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(value) ||
+    !Number.isFinite(date.getTime()) ||
+    local.toISOString().slice(0, 16) !== value
+  )
+    throw Error("Choose a valid local date and time.");
+  return date.toISOString();
+}
+
 export function controls(op: Operation) {
   return (op.fields || "")
     .split(" ")
@@ -557,6 +574,12 @@ export function command(key: string, index: number, values: Values) {
       !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}$/.test(v)
     )
       throw Error("Invalid record");
+    if (
+      type === "datetime" &&
+      (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v) ||
+        new Date(v).toISOString() !== v)
+    )
+      throw Error("Expected a UTC instant");
     if (type === "number" && (!/^\d+$/.test(v) || !Number.isSafeInteger(+v)))
       throw Error("Invalid number");
     if (type.includes(",") && !type.split(",").includes(v))
@@ -603,4 +626,10 @@ export function command(key: string, index: number, values: Values) {
     path,
     body: op.method ? (op.build ? op.build(values) : num(values)) : undefined,
   };
+}
+
+export function publicAuditPath(path: string) {
+  if (path !== "/" && !/^\/(?:articles|pages)(?:\/[a-z0-9_-]+)?$/.test(path))
+    throw Error("Choose a public path such as /articles or /pages/about.");
+  return path;
 }

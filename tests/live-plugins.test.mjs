@@ -1,7 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { operations, controls, command } from "../lib/live-plugins.ts";
+import {
+  operations,
+  controls,
+  command,
+  localInstant,
+  publicAuditPath,
+} from "../lib/live-plugins.ts";
 import { execute, projectLive, trustedOrigin } from "../lib/live-server.ts";
 const catalog = JSON.parse(
   readFileSync(new URL("../lib/plugin-defaults.json", import.meta.url)),
@@ -24,7 +30,7 @@ for (const [key, ops] of Object.entries(operations))
               : type === "number"
                 ? "1"
                 : type === "datetime"
-                  ? "2026-12-16T17:00"
+                  ? "2026-12-16T17:00:00.000Z"
                   : type.includes(",")
                     ? type.split(",")[0]
                     : "example",
@@ -119,4 +125,64 @@ test("reviewed changes preserve their concurrency tokens", () => {
       published: "yes",
     }),
   );
+});
+
+test("schedules preserve the browser instant and reject nonexistent local times", () => {
+  const tz = process.env.TZ;
+  try {
+    process.env.TZ = "America/Detroit";
+    const at = localInstant("2026-12-16T17:00");
+    assert.equal(at, "2026-12-16T22:00:00.000Z");
+    assert.throws(() => localInstant("2026-03-08T02:30"));
+    process.env.TZ = "UTC";
+    assert.deepEqual(command("newsletter", 3, { record: "demo", at }).body, {
+      at,
+    });
+    assert.throws(() =>
+      command("newsletter", 3, { record: "demo", at: "2026-12-16T17:00" }),
+    );
+  } finally {
+    if (tz === undefined) delete process.env.TZ;
+    else process.env.TZ = tz;
+  }
+});
+test("operators can distinguish queued, accepted, delivered and bounced mail and trace outstanding payments", () => {
+  const metrics = {
+    queued: 4,
+    processed: 3,
+    deliveries: { accepted: 3, pending: 1 },
+    provider_outcomes: { delivered: 2, bounced: 1 },
+    paid: 2,
+    undelivered: 1,
+    pending_refunds: 1,
+    incomplete: 2,
+  };
+  assert.deepEqual(projectLive({ ...metrics, token: "omitted" }), metrics);
+  assert.deepEqual(command("payments", 3, { request_id: "refund-18" }).body, {
+    request_id: "refund-18",
+  });
+});
+test("editorial review retains evidence and questions without exposing private email", () => {
+  const report = {
+    review_required: true,
+    citations: [{ id: 1, quote: "The doors open at nine." }],
+    open_questions: ["Which day?"],
+  };
+  assert.deepEqual(
+    projectLive({ ...report, email: "person@example.org" }),
+    report,
+  );
+});
+
+test("the public page check stays on the selected site", () => {
+  for (const path of ["/", "/articles", "/pages/about"])
+    assert.equal(publicAuditPath(path), path);
+  for (const path of [
+    "//elsewhere",
+    "/cms",
+    "/pages/../cms",
+    "https://example.org/",
+  ])
+    assert.throws(() => publicAuditPath(path));
+  assert.ok(projectLive({ proposal: "a".repeat(501) }).proposal.endsWith("…"));
 });

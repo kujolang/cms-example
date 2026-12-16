@@ -301,3 +301,9 @@ The server requires a native session, plugin administration permission and an ac
 Run `node scripts/plugin-host.mjs` with an absolute CMS_REPO and a random CMS_HOST_TOKEN of at least 32 characters. For snapshots, provide absolute CMS_DB_PATH and CMS_BACKUP_DIR paths with restricted permissions. Set CMS_HOST_PATH to select a SQLite CLI that supports read-only WAL databases. Verify a snapshot before staging recovery. Recovery writes a new file alongside the configured database and leaves the running database untouched. For promotions, set POPUP_CONFIG to a writable validated configuration file and CMS_ORIGIN to the trusted CMS origin. The public promotion handler listens on loopback port 4316 by default.
 
 The panel filters and exports only the returned, bounded fields. Use the dedicated Forms and Analytics screens for full reports. Disconnected services require configuration before use. Provider credentials, delivery, billing and external execution remain the responsibility of each service.
+
+#### Reading the results
+
+Studio interprets schedules in the operator's browser time zone. The API takes an explicit UTC instant, including milliseconds. Invalid local times during the spring clock change are rejected. Newsletter audience review counts eligible subscribers before scheduling. **Process due deliveries** runs the connected worker for all due jobs, including confirmations. The delivery report separates queue acceptance from verified delivery and bounce events. A zero delivery count alone does not mean a send failed.
+
+Payments shows incomplete, paid, undelivered and pending refund counts. Reconcile a refund using its original request ID. For editorial suggestions, check the source and brief first, then send the matching prompt fingerprint with the reviewed request. Read the returned quotes and open questions before changing a draft. Studio omits sensitive text and limits report fields. Check original sources for the full context.

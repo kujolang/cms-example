@@ -1,7 +1,12 @@
 import { auditDocument } from "../../lib/accessibility-audit.mjs";
 import { studioDate } from "../../lib/studio-date";
 import { useState } from "react";
-import { operations, controls } from "../../lib/live-plugins";
+import {
+  operations,
+  controls,
+  localInstant,
+  publicAuditPath,
+} from "../../lib/live-plugins";
 import { imported, type Options } from "../../lib/plugin-tools";
 import reports from "../../lib/plugin-reports.json";
 
@@ -271,7 +276,9 @@ function LiveAction({
     if (
       op.method &&
       !window.confirm(
-        op.title + "? This sends a live request to the connected service.",
+        op.path === "/v1/work"
+          ? "Send all due newsletter messages and confirmation emails for every list?"
+          : op.title + "? This sends a live request to the connected service.",
       )
     )
       return;
@@ -283,9 +290,7 @@ function LiveAction({
     setFilter("");
     try {
       if (op.path === "audit:accessibility") {
-        const path = String(form.get("address"));
-        if (!/^\/(?:articles|pages)?(?:\/[a-z0-9_-]+)?$/.test(path))
-          throw Error();
+        const path = publicAuditPath(String(form.get("address")));
         const page = await fetch(path, {
           credentials: "omit",
           redirect: "manual",
@@ -325,6 +330,8 @@ function LiveAction({
         } else
           input[name] = typeof value === "string" ? value : await value.text();
       }
+      for (const { key, type } of controls(op))
+        if (type === "datetime") input[key] = localInstant(input[key]);
       const res = await fetch("/api/cms/plugin-operations", {
         method: "POST",
         headers: {
@@ -359,7 +366,7 @@ function LiveAction({
     }
   }
   const defaults: Record<string, string> = {
-    request_id: uuid,
+    request_id: controls(op).some((f) => f.type === "uuid") ? uuid : "",
     revision: "0",
     expected_version: "0",
     expected_revision: "0",
@@ -403,6 +410,7 @@ function LiveAction({
             ) : (
               <label key={key}>
                 {key === "record" ? "Record ID" : fieldsLabel(key)}
+                {type === "datetime" && " (your local time)"}
                 {type === "optional" ? " (optional)" : ""}
                 {type.includes(",") ? (
                   <select name={key} defaultValue={defaults[key]}>

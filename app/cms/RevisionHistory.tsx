@@ -1,3 +1,4 @@
+import { studioDate } from "../../lib/studio-date";
 import { useState } from "react";
 import type { Entry } from "../../lib/cms-studio-data";
 import ContentPreview from "./ContentPreview";
@@ -28,7 +29,7 @@ export default function RevisionHistory({id, page, apply}: {id:number; page:bool
     <button type="button" className="button" disabled={busy} onClick={() => void load()}>Load recent revisions</button>
     <p role="status">{busy ? "Loading…" : error}</p>
     {items?.length === 0 && <p>This entry has no previous saves.</p>}
-    {items?.map(item => <p key={item.id}><button type="button" disabled={busy} onClick={() => void load(item.id)}>Preview #{item.id} · {item.title} · {item.created_at}</button></p>)}
+    {items?.map(item => <p key={item.id}><button type="button" disabled={busy} onClick={() => void load(item.id)}>Preview #{item.id} · {item.title} · {studioDate(item.created_at, true)}</button></p>)}
     {selected && <>
       <ContentPreview title={selected.title} body={selected.body} metadata={page ? selected.meta_json : undefined} />
       <button type="button" className="button" onClick={() => {

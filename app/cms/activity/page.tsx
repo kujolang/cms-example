@@ -1,3 +1,4 @@
+import { studioDate } from "../../../lib/studio-date";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -37,7 +38,7 @@ export default async function ActivityPage({ searchParams }: {
         <thead><tr>{["Time", "Action", "Actor", "Type", "Target", "Status"].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
         <tbody>{loaded.records.length === 0 ? <tr><td colSpan={6}>No matching activity.</td></tr> :
           loaded.records.map(record => <tr key={record.id}>
-            <td>{record.time}</td><td>{record.action}</td><td>{record.actor}</td>
+            <td>{studioDate(record.time, true)}</td><td>{record.action}</td><td>{record.actor}</td>
             <td>{record.target_type}</td><td>{record.target_id}</td><td>{record.status}</td>
           </tr>)}</tbody>
       </table></div>

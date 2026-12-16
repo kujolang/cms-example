@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: kujolang/cms
-          ref: f641b84f56071059e94dd6648b5317ab6149e84c
+          ref: f50423ad3af847cab8a6438abf336466ac28f1eb
           path: cms
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:

@@ -28,7 +28,8 @@ function Fields({ rules, values, change, media }: { rules: Rules; values: Values
     };
     const label = (rule.label || key.replaceAll("_", " ")) + (rule.required ? " *" : "");
     const raw = typeof value === "string" || typeof value === "number" ? String(value) : "";
-    const rows = Array.isArray(value) ? value : [];
+    const rows = Array.isArray(value) ? value.slice(0, 50) : [];
+    if (Array.isArray(value) && value.length > 50) return <p key={key} role="alert">{label} exceeds the item limit. Review advanced metadata.</p>;
     if (rule.type === "group" && rule.fields) return <fieldset key={key}><legend>{label}</legend>
       <Fields rules={rule.fields} values={(value ?? {}) as Values} media={media} change={next => set(Object.keys(next).length ? next : undefined)} />
     </fieldset>;
@@ -74,6 +75,9 @@ export default function ModelFields({ model, metadata, onChange, media }: {
   } catch { return <p role="alert">Check the model definition and advanced metadata before editing fields.</p>; }
   if (!definition) return null;
   const values = meta.custom_fields ?? {};
+  if (JSON.stringify(values).length > 65536 || !values || typeof values !== "object" || Array.isArray(values)) {
+    return <p role="alert">Review the stored custom fields in advanced metadata before editing.</p>;
+  }
   let issue = "";
   try { validateFields(definition, values); } catch (error) { issue = error instanceof Error ? error.message : "Review field values."; }
   return <fieldset className="model-fields wide"><legend>Custom fields</legend>

@@ -28,6 +28,9 @@ export default function AnalyticsView({ status, report, query }: {
       </select></label>
       <label>Event filter<input name="event" defaultValue={query.get("event")?.slice(0, 40) || ""} maxLength={40} /></label>
       <label>Campaign filter<input name="campaign" defaultValue={query.get("campaign")?.slice(0, 40) || ""} maxLength={40} /></label>
+      <label>Page path<input name="path" placeholder="/contact" maxLength={200} defaultValue={query.get("path") || ""} /></label>
+      <label>Referring domain<input name="referrer" placeholder="example.org" maxLength={100} defaultValue={query.get("referrer") || ""} /></label>
+      <label><input type="checkbox" name="fill_days" value="true" defaultChecked={query.get("fill_days") === "true"} /> Include empty dates (Day grouping only)</label>
       <button className="button" type="submit">Run report</button>
       <a href={view}>Clear filters</a>
     </form>}
@@ -35,6 +38,8 @@ export default function AnalyticsView({ status, report, query }: {
       <p><strong>{number.format(report.total)}</strong> recorded events from {report.from} through {report.to} (UTC)</p>
       {report.available_from && report.from < report.available_from &&
         <p role="status">Retained data starts on {report.available_from} (UTC).</p>}
+      {report.available_from && <p>Earliest retained date · {report.available_from} UTC</p>}
+      {report.total === 0 && <p>Check collection settings, consent and filters before interpreting zero events as zero traffic.</p>}
       <div className="activity-records" role="region" aria-label="Analytics breakdown">
         <table><caption>Recorded events by {labels[report.group].toLowerCase()}</caption>
           <thead><tr><th scope="col">{labels[report.group]}</th><th scope="col">Events</th></tr></thead>

@@ -136,6 +136,8 @@ test("Studio scopes Analytics and Forms workspaces to installed CMS reporting ab
   assert.deepEqual(traffic, { status: 200, data: { from: today, to: today, group: "path", total: 2,
     rows: [{ value: "/first", count: 1 }], next_offset: 1,
     available_from: "2026-11-10" } });
+  const daily = await readAnalytics(studio(operator), new URLSearchParams({ group:"day", from:"2026-12-08", to:today, path:"/first", fill_days:"true" }));
+  assert.deepEqual(daily.data?.rows, [{value:today,count:2},{value:"2026-12-08",count:0}]);
   const next = new URLSearchParams(query);
   next.set("offset", "1");
   const second = await readAnalytics(studio(operator), next);

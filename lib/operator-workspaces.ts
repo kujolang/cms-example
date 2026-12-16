@@ -104,7 +104,7 @@ export type AnalyticsReport = {
 };
 
 function analyticsInput(query: URLSearchParams) {
-  const fields = ["from", "to", "group", "event", "campaign", "limit", "offset"];
+  const fields = ["from", "to", "group", "event", "campaign", "path", "referrer", "fill_days", "limit", "offset"];
   if (query.size > fields.length || Array.from(query.keys()).some(key => !fields.includes(key) || query.getAll(key).length !== 1)) return null;
   const filters: Record<string, string | number> = {};
   for (const name of ["from", "to"] as const) {
@@ -120,6 +120,20 @@ function analyticsInput(query: URLSearchParams) {
   const group = query.get("group") ?? "day";
   if (!reportGroup(group)) return null;
   filters.group = group;
+  const page = query.get("path");
+  const referrer = query.get("referrer");
+  if (page) {
+    if (page.length > 200 || !/^\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]*$/.test(page)) return null;
+    filters.path = page;
+  }
+  if (referrer) {
+    if (referrer.length > 100 || !/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(referrer)) return null;
+    filters.referrer = referrer;
+  }
+  if (query.has("fill_days")) {
+    if (query.get("fill_days") !== "true" || group !== "day") return null;
+    filters.fill_days = "true";
+  }
   for (const name of ["event", "campaign"] as const) {
     const value = query.get(name);
     if (!value) continue;
@@ -135,7 +149,7 @@ function analyticsInput(query: URLSearchParams) {
   return filters;
 }
 
-function analyticsReport(value: unknown, expectedGroup: unknown, offset: number, limit: number): AnalyticsReport | null {
+function analyticsReport(value: unknown, expectedGroup: unknown, offset: number, limit: number, fillDays: boolean): AnalyticsReport | null {
   const report = dataRecord(value);
   if (!report || !reportDay(report.from) || !reportDay(report.to) || report.from > report.to || !reportGroup(report.group) ||
       report.group !== expectedGroup || !count(report.total) || !Array.isArray(report.rows) || report.rows.length > limit ||
@@ -148,7 +162,8 @@ function analyticsReport(value: unknown, expectedGroup: unknown, offset: number,
   for (const item of report.rows) {
     const row = dataRecord(item);
     if (!row || typeof row.value !== "string" || row.value.length > 200 || keys.has(row.value) ||
-        !count(row.count) || row.count < 1) return null;
+        !count(row.count) || (!fillDays && row.count < 1) ||
+        (fillDays && (!reportDay(row.value) || row.value < report.from || row.value > report.to))) return null;
     keys.add(row.value);
     rows.push({ value: row.value, count: row.count });
     total += row.count;
@@ -162,7 +177,7 @@ function analyticsReport(value: unknown, expectedGroup: unknown, offset: number,
 export function readAnalytics(request: Request, query: URLSearchParams) {
   const input = analyticsInput(query);
   return invokeReport(request, analyticsWorkspace, input, value =>
-    analyticsReport(value, input?.group, Number(input?.offset ?? 0), Number(input?.limit ?? 25)));
+    analyticsReport(value, input?.group, Number(input?.offset ?? 0), Number(input?.limit ?? 25), input?.fill_days === "true"));
 }
 
 export type FormsReport = { items: { key: string; revision: number; published: boolean;

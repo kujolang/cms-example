@@ -74,7 +74,7 @@ fi
 
 cd "${PROJECT_DIR}"
 node --test tests/backend-version.test.mjs
-node --import tsx --test tests/page-composition.test.mjs tests/plugin-guide.test.mjs tests/plugin-tools.test.mjs tests/live-plugins.test.mjs tests/studio-date.test.mjs
+node --import tsx --test tests/page-composition.test.mjs tests/plugin-guide.test.mjs tests/plugin-tools.test.mjs tests/live-plugins.test.mjs tests/cms-overload.test.mjs tests/studio-date.test.mjs
 node scripts/check-backend-version.mjs
 npm run cms:seed >/dev/null
 npm run brand:check

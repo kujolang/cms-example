@@ -117,22 +117,23 @@ test("renders the article archive, shared navigation, search, and rich Markdown"
 
 test("server-renders separate CMS administration routes", async () => {
   const cookie = await cmsSessionCookie();
-  const responses = await Promise.all([
-    render("/cms/content", { headers: { cookie } }),
-    render("/cms/content/new", { headers: { cookie } }),
-    render("/cms/content/1", { headers: { cookie } }),
-    render("/cms/taxonomies", { headers: { cookie } }),
-    render("/cms/seo", { headers: { cookie } }),
-    render("/cms/ai", { headers: { cookie } }),
-    render("/cms/themes", { headers: { cookie } }),
-    render("/cms/plugins", { headers: { cookie } }),
-    render("/cms/users", { headers: { cookie } }),
-    render("/cms/users/new", { headers: { cookie } }),
-    render("/cms/users/1", { headers: { cookie } }),
-    render("/cms/blueprints", { headers: { cookie } }),
-    render("/cms/activity", { headers: { cookie } }),
-  ]);
-  responses.forEach((response) => assert.equal(response.status, 200));
+  const paths = [
+    "/cms/content",
+    "/cms/content/new",
+    "/cms/content/1",
+    "/cms/taxonomies",
+    "/cms/seo",
+    "/cms/ai",
+    "/cms/themes",
+    "/cms/plugins",
+    "/cms/users",
+    "/cms/users/new",
+    "/cms/users/1",
+    "/cms/blueprints",
+    "/cms/activity",
+  ];
+  const responses = await Promise.all(paths.map(path => render(path, { headers: { cookie } })));
+  responses.forEach((response, i) => assert.equal(response.status, 200, paths[i]));
   const [content, create, edit, taxonomies, seo, ai, themes, plugins, users, newUser, editUser, blueprints, activity] = await Promise.all(responses.map((response) => response.text()));
   assert.match(content, /Search by title or slug/);
   assert.match(content, /Filter by content model/);

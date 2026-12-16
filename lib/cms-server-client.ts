@@ -36,7 +36,17 @@ export async function fetchCms(pathname: string, options: RequestInit = {}) {
   }
   const deadline = AbortSignal.timeout(30_000);
   const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
-  const response = await fetch(url, { ...options, signal, cache: "no-store", redirect: "manual" });
+  const read = () => fetch(url, { ...options, signal, cache: "no-store", redirect: "manual" });
+  let response = await read();
+  // Concurrent Studio pages can exhaust the CMS request pool. One safe read
+  // retry shares the original deadline. Never replay a write or a request body.
+  if (response.status === 503 && (options.method ?? "GET") === "GET" &&
+      options.body == null && !signal.aborted && !response.headers.has("retry-after")) {
+    await response.body?.cancel();
+    await new Promise(resolve => setTimeout(resolve, 100 + Math.floor(Math.random() * 100)));
+    signal.throwIfAborted();
+    response = await read();
+  }
   if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
     void response.body?.cancel().catch(() => {});
     throw new Error("CMS redirects are not allowed.");

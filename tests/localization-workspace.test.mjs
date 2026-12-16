@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -17,6 +18,7 @@ test("the host Translation Status workspace exposes only native authorized local
   const { fixtureCms, listen, patch } = await import(pathToFileURL(join(root, "ecosystem/blueprints/fixture.mjs")));
   const { base, env, request } = await fixtureCms(t);
   const pin = JSON.parse(await readFile(join(root, "ecosystem/evidence/localization.json")));
+  execFileSync(process.execPath, ["scripts/package.mjs"], { cwd: join(root, "ecosystem/packages/localization") });
   const archive = await readFile(join(root, "ecosystem/packages/localization/dist", pin.artifact));
   const installed = await request("/v1/extensions/packages/upload", { payload: {
     expected_sha256: pin.sha256, expected_kind: "plugin", data_base64: archive.toString("base64"),

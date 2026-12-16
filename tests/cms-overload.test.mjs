@@ -26,3 +26,15 @@ test("overload backoff stops after one retry and respects explicit server policy
   await fetchCms("/v1/users");
   assert.equal(fetch.mock.callCount(), 4);
 });
+
+test("Kujo's one-second request pool backoff is honored before retry", async t => {
+  const started = performance.now();
+  const times = [];
+  t.mock.method(globalThis, "fetch", async () => {
+    times.push(performance.now() - started);
+    return times.length === 1 ? new Response("Service Unavailable", {status:503, headers:{"Retry-After":"1"}}) : new Response("ready");
+  });
+  assert.equal((await fetchCms("/v1/webmcp")).status, 200);
+  assert.equal(times.length,2);
+  assert.ok(times[1] - times[0] >= 999);
+});

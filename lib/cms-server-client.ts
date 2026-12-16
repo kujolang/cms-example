@@ -40,10 +40,24 @@ export async function fetchCms(pathname: string, options: RequestInit = {}) {
   let response = await read();
   // Concurrent Studio pages can exhaust the CMS request pool. One safe read
   // retry shares the original deadline. Never replay a write or a request body.
+  const retryAfter = response.headers.get("retry-after");
   if (response.status === 503 && (options.method ?? "GET") === "GET" &&
-      options.body == null && !signal.aborted && !response.headers.has("retry-after")) {
+      options.body == null && !signal.aborted && (retryAfter === null || retryAfter === "0" || retryAfter === "1")) {
     await response.body?.cancel();
-    await new Promise(resolve => setTimeout(resolve, 100 + Math.floor(Math.random() * 100)));
+    // Kujo returns Retry-After: 1 when its routed request pool is full.
+    const delay = (retryAfter === "1" ? 1000 : 100) + Math.floor(Math.random() * 100);
+    await new Promise<void>((resolve, reject) => {
+      const abort = () => {
+        clearTimeout(timer);
+        reject(signal.reason);
+      };
+      const timer = setTimeout(() => {
+        signal.removeEventListener("abort", abort);
+        resolve();
+      }, delay);
+      signal.addEventListener("abort", abort, { once: true });
+      if (signal.aborted) abort();
+    });
     signal.throwIfAborted();
     response = await read();
   }

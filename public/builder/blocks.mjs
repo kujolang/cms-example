@@ -74,7 +74,7 @@ function array(value, minimum, maximum, path) {
 
 function url(value, path, extension) {
   text(value, 2048, path);
-  if (/[\\\s\u0000-\u001f\u007f]/u.test(value) || value.startsWith("//")) fail(path, "unsafe URL");
+  if (/[\\\s]/u.test(value) || Array.from(value).some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127) || value.startsWith("//")) fail(path, "unsafe URL");
   let parsed;
   try { parsed = new URL(value, "https://blocks.invalid"); }
   catch { fail(path, "invalid URL"); }

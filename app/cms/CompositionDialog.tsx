@@ -38,7 +38,7 @@ export default function CompositionDialog({ title, metadata, onApply }: {
         if (!editor?.openComposition) { close(); setNotice("Editor unavailable. Your page is unchanged."); return; }
         const meta = JSON.parse(metadata || "{}");
         editor.openComposition({ ...composition(meta), title: title || "Untitled page", apply(document, layout) {
-          onApply(JSON.stringify(applyComposition(meta, document, layout), null, 2));
+          onApply(JSON.stringify(applyComposition(meta, structuredClone(document), layout), null, 2));
           setNotice("Design applied. Save this page to keep your changes.");
         } });
       }} />}

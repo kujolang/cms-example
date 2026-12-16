@@ -102,7 +102,7 @@ export async function GET(request: Request) {
       cmsRequest<ExtensionData["catalog"]>("/v1/extensions/manage"),
       cmsRequest<ExtensionData["contracts"]>("/v1/extensions/contracts"),
     ]);
-    return reply(extensionLibrary(catalog, contracts));
+    return reply(extensionLibrary(catalog, contracts, auth.identity.user.extensionAccess));
   } catch {
     return reply("CMS extensions are unavailable.", 502);
   }
@@ -195,7 +195,8 @@ export async function POST(request: Request) {
     }
     if (input.action === "setPluginStatus") {
       if (!hasNativePermission(auth.identity, "admin.plugins")) return reply("Your account cannot change plugin status.", 403);
-      const status = input.status === "active" ? "active" : "inactive";
+      if (input.status !== "active" && input.status !== "inactive") return reply("Select active or inactive.", 400);
+      const status = input.status;
       await cmsRequest(`/v1/plugins/${id}`, { method: "PATCH", session: auth.identity.session, body: JSON.stringify({ status }) });
       return reply({ id, status });
     }

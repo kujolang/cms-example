@@ -243,3 +243,31 @@ test("model creation validates fields and forwards only a scoped native session"
     assert.deepEqual(JSON.parse(created.body).supports.custom_fields.fields, body.fields);
   } finally { permissions = ["admin.*"]; }
 });
+
+test("unknown or missing status never deactivates an installed plugin", async () => {
+  calls.length = 0;
+  for (const status of [undefined, "disabled", false, null]) {
+    assert.equal((await POST(request({ body: { action: "setPluginStatus", id: 1, status } }))).status, 400);
+  }
+  assert.deepEqual(calls, []);
+});
+
+test("Studio menus and both library reads separate plugin and settings operators", async () => {
+  const { extensionAccess, canOpenExtension } = await import("../lib/studio-access.ts");
+  const { extensionLibrary } = await import("../lib/cms-studio-data.ts");
+  const catalog = { themes: [{ manifest: {key:"theme"} }], plugins: [{ manifest: {key:"plugin"} }] };
+  for (const [permission, kind, denied] of [["admin.plugins","plugins","themes"],["admin.settings","themes","plugins"]]) {
+    const scoped = extensionAccess([permission], true);
+    assert.equal(canOpenExtension(scoped, kind), true);
+    assert.equal(canOpenExtension(scoped, denied), false);
+    const data = extensionLibrary(catalog, {}, scoped);
+    assert.equal(data.catalog.counts[kind], 1);
+    assert.equal(data.catalog.counts[denied], 0);
+    assert.deepEqual(data.catalog[denied], []);
+    assert.equal(scoped.blueprints, false);
+    assert.equal(scoped.models, false);
+  }
+  assert.equal(extensionAccess(["admin.*","cms.write"], true).models, true);
+  assert.equal(extensionAccess(["*"], false).models, false);
+  assert.equal(extensionAccess(["*"], true).blueprints, true);
+});

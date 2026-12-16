@@ -48,13 +48,15 @@ function extensionCardRecord({ id, status, manifest, package: receipt }: Install
   };
 }
 
-export function extensionLibrary(catalog: ExtensionData["catalog"], contracts: ExtensionData["contracts"]): ExtensionData {
+export function extensionLibrary(catalog: ExtensionData["catalog"], contracts: ExtensionData["contracts"], access: StudioUser["extensionAccess"]): ExtensionData {
+  const themes = access?.themes ? catalog.themes.map(extensionCardRecord) : [];
+  const plugins = access?.plugins ? catalog.plugins.map(extensionCardRecord) : [];
   const { max_archive_bytes, max_files } = contracts.package ?? {};
   return {
     catalog: {
-      themes: catalog.themes.map(extensionCardRecord),
-      plugins: catalog.plugins.map(extensionCardRecord),
-      counts: { themes: catalog.counts.themes, plugins: catalog.counts.plugins },
+      themes,
+      plugins,
+      counts: { themes: themes.length, plugins: plugins.length },
     },
     contracts: { package: { max_archive_bytes, max_files } },
   };
@@ -125,7 +127,7 @@ export async function loadStudioData(request: Request, currentUser: StudioUser, 
     needsUsers.has(view) && hasCapability(currentUser, "manage_users") ? Promise.all([listCmsRoles(), getRegistrationSettings()]) : null,
     view === "seo" && hasCapability(currentUser, "manage_seo") ? getSocialSharingSettings() : null,
     view === "seo" && hasCapability(currentUser, "manage_seo") ? cmsStudioRequest<SeoReport>("/v1/seo/entries?limit=25&offset=0&sort_by=updated_at&sort_dir=desc") : null,
-    view === "ai" && hasCapability(currentUser, "manage_extensions") ? Promise.all([
+    view === "ai" && currentUser.extensionAccess?.ai && hasCapability(currentUser, "manage_extensions") ? Promise.all([
       cmsStudioRequest<AiControlPlane["abilities"]>("/v1/abilities"),
       cmsStudioRequest<AiControlPlane["connectors"]>("/v1/ai/connectors"),
       cmsStudioRequest<AiControlPlane["mcp"]>("/v1/ai/mcp/tools"),
@@ -161,7 +163,7 @@ export async function loadStudioData(request: Request, currentUser: StudioUser, 
     navigation: contributions,
     seoReport,
     ai: ai ? { abilities: ai[0], connectors: ai[1], mcp: ai[2], webmcp: ai[3], extensions: ai[4] } : null,
-    extensions: extensions ? extensionLibrary(...extensions) : null,
+    extensions: extensions ? extensionLibrary(...extensions, currentUser.extensionAccess) : null,
   };
 }
 

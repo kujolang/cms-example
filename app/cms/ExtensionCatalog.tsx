@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
+import type { ExtensionAccess } from "../../lib/studio-access";
 import { offeredInStudio, suiteFor, noticeFor } from "../../lib/plugin-guide";
 import { useEffect, useState } from "react";
 import { IconDownload, IconExternalLink } from "@tabler/icons-react";
@@ -13,12 +14,14 @@ const versionOrder = new Intl.Collator("en", { numeric: true });
 
 export default function ExtensionCatalog({
   kind,
+  access,
   library,
   refreshKey,
   load,
   install,
 }: {
   kind: "theme" | "plugin";
+  access?: ExtensionAccess;
   library: { themes: InstalledExtension[]; plugins: InstalledExtension[] } | undefined;
   refreshKey: number;
   load: (signal: AbortSignal) => Promise<AvailableCatalog>;
@@ -63,7 +66,7 @@ export default function ExtensionCatalog({
         <label>Package type<select value={catalogKind} onChange={(event) => {
           setCatalogKind(event.target.value as CatalogEntry["kind"]);
           setCategory("");
-        }}>{Object.entries(kinds).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+        }}>{Object.entries(kinds).filter(([key]) => key === kind || (key === "theme" ? access?.themes : key === "plugin" ? access?.plugins : access?.blueprints)).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
         <label>Category<select value={category} onChange={(event) => setCategory(event.target.value)}>
           <option value="">All categories</option>
           {categories.map((value) => <option key={value}>{value}</option>)}

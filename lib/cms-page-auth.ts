@@ -1,3 +1,4 @@
+import { canOpenExtension } from "./studio-access";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { authenticateStudioRequest, hasCapability, type CmsCapability } from "./cms-auth";
@@ -20,6 +21,7 @@ export async function requireCmsPage(returnTo: string, capability: CmsCapability
 
 export async function requireCmsStudioPage(returnTo: string, view: StudioView, capability: CmsCapability = "view_content") {
   const { request, user } = await authenticatedPage(returnTo, capability);
+  if (!canOpenExtension(user.extensionAccess, view)) redirect("/account");
   return await loadStudioData(request, user, view);
 }
 

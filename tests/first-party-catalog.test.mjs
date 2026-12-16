@@ -275,3 +275,26 @@ test("installed library emits only roster metadata and checksums", async (t) => 
     contracts: { package: { max_files: 2000 } },
   });
 });
+
+test("library refresh excludes the other operator's roster and counts", async t => {
+  configure(t);
+  let permission = "admin.plugins";
+  globalThis.fetch = async url => {
+    if (url.pathname === "/v1/auth/me") return sessionEnvelope(true, ["cms.read", permission]);
+    if (url.pathname === "/v1/extensions/contracts") return Response.json({ok:true, data:{package:{}}});
+    assert.equal(url.pathname, "/v1/extensions/manage");
+    return Response.json({ok:true, data:{
+      themes:[{id:1,manifest:{key:"theme-only"}}],
+      plugins:[{id:2,manifest:{key:"plugin-only"}}],
+      counts:{themes:1,plugins:1},
+    }});
+  };
+  const read = async () => (await (await GET(studioRequest(""))).json()).data.catalog;
+  const plugins = await read();
+  assert.deepEqual(plugins.counts, {plugins:1,themes:0});
+  assert.deepEqual(plugins.themes, []);
+  permission = "admin.settings";
+  const themes = await read();
+  assert.deepEqual(themes.counts, {themes:1,plugins:0});
+  assert.deepEqual(themes.plugins, []);
+});

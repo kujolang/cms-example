@@ -14,6 +14,7 @@ import {
 
 import { themeChecks, pluginChecks } from "../../lib/extension-checks";
 import { noticeFor, suiteFor, type Setup } from "../../lib/plugin-guide";
+import type { ExtensionAccess } from "../../lib/studio-access";
 import ExtensionCatalog from "./ExtensionCatalog";
 import type { AvailableCatalog, CatalogEntry } from "../../lib/first-party-catalog";
 import type { ExtensionData, ExtensionRuntimeCheck, InstalledExtension } from "../../lib/cms-studio-data";
@@ -165,7 +166,7 @@ function ExtensionSettingsPanel({ kind, id, name }: { kind: Kind; id: number; na
   </div>;
 }
 
-export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData }: { kind: Kind; refreshKey?: number; initialData: ExtensionData | null }) {
+export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData, access }: { kind: Kind; access?: ExtensionAccess; refreshKey?: number; initialData: ExtensionData | null }) {
   const [data, setData] = useState<ExtensionData | null>(initialData);
   const [showCatalog, setShowCatalog] = useState(false);
   const [query, setQuery] = useState("");
@@ -317,7 +318,7 @@ export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData 
     </div>
     {notice && !installKind && <div className="extensions-notice" role="status">{notice}</div>}
 
-    {showCatalog ? <ExtensionCatalog kind={kind} library={data?.catalog} refreshKey={refreshKey} load={loadAvailable} install={openInstaller} /> : <section className="extension-library">
+    {showCatalog ? <ExtensionCatalog kind={kind} access={access} library={data?.catalog} refreshKey={refreshKey} load={loadAvailable} install={openInstaller} /> : <section className="extension-library">
       <div className="extension-library-head">
         <span className="extension-count">{kind === "theme" ? data?.catalog.counts.themes ?? 0 : data?.catalog.counts.plugins ?? 0} installed</span>
         <button type="button" className="button" onClick={() => openInstaller(kind)}><IconUpload size={18} /><span>Upload {kind} ZIP</span></button>
@@ -337,7 +338,7 @@ export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData 
           const active = item.status === "active";
           const repository = item.manifest.distribution?.repository || item.manifest.distribution?.homepage;
           const tags = kind === "theme" ? item.manifest.supports ?? [] : item.manifest.capabilities ?? [];
-          const canCheck = kind === "plugin" && active && ["connector", "hybrid"].includes(item.manifest.runtime ?? "");
+          const canCheck = access?.ai && kind === "plugin" && active && ["connector", "hybrid"].includes(item.manifest.runtime ?? "");
           const check = checks[item.id];
           const task = (kind === "theme" ? themeChecks : pluginChecks).get(item.manifest.key);
           const artwork = item.manifest.admin?.icon || (item.manifest.key === "field_notes" ? "/images/field-notes-hero.webp" : "");

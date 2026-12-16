@@ -11,7 +11,7 @@ import AnalyticsView from "../app/cms/analytics/AnalyticsView.tsx";
 import FormsView from "../app/cms/forms/FormsView.tsx";
 import { authenticateStudioRequest } from "../lib/cms-auth.ts";
 import { loadStudioData } from "../lib/cms-studio-data.ts";
-import { analyticsWorkspace, formsWorkspace, operatorWorkspaceNavigation, readAnalytics, readForms } from "../lib/operator-workspaces.ts";
+import { analyticsWorkspace, formsWorkspace, operatorWorkspaceNavigation, readAnalytics, readForms, readPluginMetrics, readPluginQueue } from "../lib/operator-workspaces.ts";
 
 test("Studio scopes Analytics and Forms workspaces to installed CMS reporting abilities", { timeout: 45_000 }, async t => {
   const root = process.env.CMS_REPO;
@@ -200,6 +200,32 @@ test("Studio scopes Analytics and Forms workspaces to installed CMS reporting ab
     assert.match(analyticsHtml, /Recorded events by (?:<!-- -->)?page path/u);
     assert.doesNotMatch(analyticsHtml, /cms_session_|127\.0\.0\.1/u);
   }
+  assert.deepEqual(await readPluginMetrics(studio(operator), "forms_builder"), {
+    status: 200, data: { forms: 2, pending: 1 },
+  });
+  assert.equal((await readPluginMetrics(studio(viewer), "forms_builder")).status, 403);
+  const crm = await install("crm", process.execPath, ["scripts/package.mjs"]);
+  const { createCrmServer } = await import(pathToFileURL(join(crm.storage.install_root, "src/server.mjs")));
+  const address = await listen(t, createCrmServer({
+    cmsOrigin: base, databasePath: join(scratch, "crm.sqlite"), statusBearer: secret(),
+    ingestBearer: secret(), receiptSecret: secret(),
+  }));
+  const prior = process.env.CMS_STUDIO_OPERATOR_ORIGINS;
+  t.after(() => {
+    if (prior === undefined) delete process.env.CMS_STUDIO_OPERATOR_ORIGINS;
+    else process.env.CMS_STUDIO_OPERATOR_ORIGINS = prior;
+  });
+  process.env.CMS_STUDIO_OPERATOR_ORIGINS = JSON.stringify({ crm: address });
+  assert.equal((await readPluginQueue(studio(operator), "crm")).status, 404);
+  await setActive(crm, address, "active");
+  const contactEditor = await signIn("crm_operator", ["admin.plugins", "crm.write"]);
+  assert.equal(await post(address, "/v1/contacts", { name: "Taylor", email: "private@example.test" }, contactEditor), 201);
+  assert.equal((await readPluginQueue(studio(viewer), "crm")).status, 403);
+  assert.equal((await readPluginQueue(studio(operator), "crm")).status, 403);
+  const result = await readPluginQueue(studio(contactEditor), "crm");
+  assert.equal(result.status, 200);
+  assert.equal(result.data[0].name, "Taylor");
+  assert.doesNotMatch(JSON.stringify(result), /private@example|cms_session_/);
   const totalFormCalls = formCalls.length;
   await setActive(forms, formsOrigin, "inactive");
   assert.equal((await readForms(studio(operator))).status, 404);

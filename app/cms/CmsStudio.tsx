@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import ModelDesigner from "./ModelDesigner";
+import RevisionHistory from "./RevisionHistory";
 import ContentPreview from "./ContentPreview";
 import { patternDraft, patternFrom } from "../../lib/editor-pattern.mjs";
 import ModelFields, { normalizeFields } from "./ModelFields";
@@ -526,6 +527,14 @@ export default function CmsStudio({ view = "dashboard", entryId, userId, initial
         </label>}
         <label><span>Excerpt</span><textarea className="studio-excerpt" value={form.excerpt} onChange={(event) => update("excerpt", event.target.value)} placeholder="A concise summary for cards and search." /></label>
       </div>
+      {form.id > 0 && can("edit_content") && <RevisionHistory key={form.id} id={form.id} page={form.contentType === "page"} apply={snapshot => {
+        const current = studio.entries.find(item => item.id === form.id);
+        if (!current) return;
+        const restored = formFromEntry({...current, ...snapshot});
+        setForm({...restored, id:form.id, contentType:form.contentType, author:form.author, slug:form.slug,
+          termIds:form.termIds, status:form.status, publishAt:form.publishAt, unpublishAt:form.unpublishAt, redirectPrevious:form.redirectPrevious});
+        setNotice("Revision loaded into the editor. Review it before saving.");
+      }} />}
       {form.contentType === "page" && <CompositionDialog title={form.title} metadata={form.customMeta} onApply={value => update("customMeta", value)} />}
       <details className="composition-pattern">
         <summary>Reusable templates</summary>

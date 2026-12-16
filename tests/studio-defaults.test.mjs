@@ -38,6 +38,17 @@ test("a fresh Studio saves, publishes and renames a designed page without extens
   entry.meta.redirect_previous_slugs=true;
   await save(id);
   assert.equal((await (await fetch(url)).json()).data.slug,"new-page");
+  const {GET:revisions}=await import("../app/api/cms/revisions/route.ts");
+  const historyUrl="https://studio.example.test/api/cms/revisions?id="+id;
+  assert.equal((await revisions(new Request(historyUrl))).status,401);
+  const summary=await (await revisions(new Request(historyUrl,{headers}))).json();
+  assert.equal(summary.length,2);
+  assert.ok(!Object.hasOwn(summary[0],"meta_json"));
+  const snapshot=await (await revisions(new Request(historyUrl+"&revision="+summary[0].id,{headers}))).json();
+  assert.match(publishedComposition(JSON.parse(snapshot.meta_json)).html,/Design first/);
+  assert.equal(snapshot.status,undefined);
+  assert.equal(snapshot.slug,undefined);
+  assert.equal((await (await fetch(url)).json()).data.slug,"new-page");
   const auditUrl="https://studio.example.test/api/cms?resource=seo-audit";
   assert.equal((await studioGet(new Request(auditUrl))).status,401);
   assert.equal((await studioGet(new Request(auditUrl+"&offset=1",{headers}))).status,400);

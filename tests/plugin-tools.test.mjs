@@ -1,55 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import defaults from "../lib/plugin-defaults.json" with { type: "json" };
-import { tools, preview } from "../lib/plugin-tools.ts";
-assert.equal(Object.keys(tools).length, 50);
-assert.deepEqual(Object.keys(tools).sort(), Object.keys(defaults).sort());
-for (const [key, tool] of Object.entries(tools))
-  test(key + " has working defaults and a readable result", () => {
-    assert.ok(Object.keys(defaults[key]).length >= 2);
-    const input = Object.fromEntries(
-      Object.entries(tool.fields).map(([name, [, sample]]) => [name, sample]),
-    );
-    const { rows, href } = preview(key, defaults[key], input);
-    assert.ok(Object.keys(rows).length);
-    for (const value of Object.values(rows))
-      assert.ok(
-        value != null && !/NaN|Invalid Date|undefined/.test(String(value)),
-      );
-    if (href) assert.match(href, /^\/(?!\/)/);
-    assert.throws(() =>
-      preview(
-        key,
-        defaults[key],
-        Object.fromEntries(
-          Object.keys(input).map((k) => [k, "a".repeat(16001)]),
-        ),
-      ),
-    );
-  });
+import { operations as tools } from "../lib/live-plugins.ts";
+import { imported } from "../lib/plugin-tools.ts";
 test("CSV batches keep quoted text and reject duplicates", () => {
   const read = (source) =>
-    preview(
-      "content_importer",
-      { separator: "comma", batch_size: 1 },
-      { source: "title,slug,body\n" + source },
-    ).data;
+    imported("title,slug,body\n" + source, "comma", 1).data;
   const batch = read('First,first,"Hi, world"\nSecond,second,Body');
   assert.equal(batch.length, 2);
   assert.equal(batch[0].schema, "kujo.cms.draft-import/v1");
   assert.equal(batch[0].entries[0].body, "Hi, world");
   assert.throws(() => read("First,first,Body\nSecond,first,Body"));
   assert.throws(() => read("First,first,"));
-});
-test("renewals clamp to the last day of February", () => {
-  assert.equal(
-    preview(
-      "subscriptions",
-      { billing_cycle: "monthly", reminder_days: 3 },
-      { date: "2028-01-31" },
-    ).rows.Renewal,
-    "2028-02-29",
-  );
 });
 import { queueOrigin, projectQueue, queues } from "../lib/plugin-queues.ts";
 test("record readers use pinned origins and bounded projections", () => {

@@ -16,7 +16,7 @@ import { themeChecks, pluginChecks } from "../../lib/extension-checks";
 import { noticeFor, suiteFor, type Setup } from "../../lib/plugin-guide";
 import type { ExtensionAccess } from "../../lib/studio-access";
 import { PluginTool } from "./PluginTool";
-import { tools } from "../../lib/plugin-tools";
+import { operations } from "../../lib/live-plugins";
 import defaults from "../../lib/plugin-defaults.json";
 import ExtensionCatalog from "./ExtensionCatalog";
 import type { AvailableCatalog, CatalogEntry } from "../../lib/first-party-catalog";
@@ -179,7 +179,7 @@ function ExtensionSettingsPanel({ kind, id, name, plugin }: { plugin?: string; k
   const dirty = Object.keys(draft).length > 0;
   return <div className="extension-settings">
     <button type="button" className="button button-small button-secondary" aria-haspopup="dialog" aria-expanded={open}
-      aria-label={`Settings for ${name}`} onClick={()=>void toggle()}>Settings{baseline?" & tools":""}</button>
+      aria-label={`Settings for ${name}`} onClick={()=>void toggle()}>Settings{baseline?" & management":""}</button>
     {open && <dialog ref={dialog} className="plugin-dialog" aria-labelledby={panelId} onCancel={e=>{e.preventDefault(); close();}}>
       <header><div><p className="eyebrow">{plugin?suiteFor(plugin):"Theme"}</p><h2 id={panelId}>{name}</h2></div>
         <button type="button" className="button button-small button-secondary" disabled={working} onClick={close}>Close</button>
@@ -188,7 +188,7 @@ function ExtensionSettingsPanel({ kind, id, name, plugin }: { plugin?: string; k
       <div className="plugin-body">
         <section>
           <p className="eyebrow">Configuration</p><h3>{baseline?"Studio defaults":"Settings"}</h3>
-          {baseline&&<p>Save these defaults for everyone using this workspace. Service credentials and runtime policies stay on the server.</p>}
+          {baseline&&<p>Shared preferences for Studio. Connected services enforce their own policies and permissions.</p>}
           {snapshot && (snapshot.fields.length ? <form onSubmit={save} aria-label={`Settings for ${name}`}>
             <fieldset disabled={working}>
               {snapshot.fields.map(field=><label key={field.key}>{field.label}<SettingsInput field={field}
@@ -208,7 +208,7 @@ function ExtensionSettingsPanel({ kind, id, name, plugin }: { plugin?: string; k
           </form> : <p>{baseline?"Install the updated 1.0.0 ZIP with Replace or roll back to enable workspace settings.":"This package has no editable fields."}</p>)}
           <p role="status">{feedback||(!valid?"Check the field limits.":dirty?"Unsaved changes":"")}</p>
         </section>
-        {plugin && compatible && Object.hasOwn(tools,plugin) && <PluginTool plugin={plugin} settings={effective}/>}
+        {plugin && compatible && Object.hasOwn(operations,plugin) && <PluginTool plugin={plugin} settings={effective}/>}
       </div>
     </dialog>}
   </div>;

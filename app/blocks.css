@@ -63,3 +63,6 @@
 .page-detail .composition { margin-inline: auto; max-width: 58rem; }
 .page-detail .composition.narrow { max-width: 42rem; }
 .page-detail .composition.wide { max-width: none; }
+.model-fields, .model-fields fieldset { display: grid; gap: 1rem; padding: 1rem; border: 1px solid #89939e; border-radius: .5rem; min-inline-size: 0; }
+.model-fields legend { padding-inline: .4rem; font-weight: 600; }
+.model-fields select, .model-fields input:not([type=checkbox]) { width: 100%; min-height: 2.75rem; padding: .5rem; color: inherit; background: inherit; border: 1px solid #89939e; border-radius: .375rem; }

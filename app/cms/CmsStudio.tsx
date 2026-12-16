@@ -2,6 +2,9 @@
 /* eslint-disable @next/next/no-html-link-for-pages, @next/next/no-img-element */
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import ContentPreview from "./ContentPreview";
+import { patternDraft, patternFrom } from "../../lib/editor-pattern.mjs";
+import ModelFields, { normalizeFields } from "./ModelFields";
 import CompositionDialog from "./CompositionDialog";
 import "../blocks.css";
 import Link from "next/link";
@@ -174,16 +177,6 @@ async function convertToWebP(file: File) {
   return new File([blob], `${file.name.replace(/\.[^.]+$/, "")}.webp`, { type: "image/webp" });
 }
 
-function MarkdownPreview({ markdown }: { markdown: string }) {
-  return <div className="studio-preview">{markdown.split(/\n{2,}/).map((block, index) => {
-    if (block.startsWith("# ")) return <h1 key={index}>{block.slice(2)}</h1>;
-    if (block.startsWith("## ")) return <h2 key={index}>{block.slice(3)}</h2>;
-    if (block.startsWith("### ")) return <h3 key={index}>{block.slice(4)}</h3>;
-    if (block.split("\n").every((line) => line.startsWith("- "))) return <ul key={index}>{block.split("\n").map((line) => <li key={line}>{line.slice(2)}</li>)}</ul>;
-    return <p key={index}>{block}</p>;
-  })}</div>;
-}
-
 const navItems = [
   { key: "dashboard", href: "/cms", label: "Dashboard", view: "dashboard", icon: IconLayoutDashboard, order: 100, capability: "view_content" },
   { key: "content", href: "/cms/content", label: "Content", view: "content", icon: IconFileText, order: 200, capability: "view_content" },
@@ -317,6 +310,12 @@ export default function CmsStudio({ view = "dashboard", entryId, userId, initial
       if (!customMeta || Array.isArray(customMeta) || typeof customMeta !== "object") throw new Error();
     } catch {
       setNotice("Custom metadata must be a valid JSON object.");
+      return;
+    }
+    try {
+      normalizeFields(studio?.contentTypes.find(model => model.type_key === form.contentType), customMeta);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Check the custom fields.");
       return;
     }
     setSaving(true);
@@ -499,7 +498,9 @@ export default function CmsStudio({ view = "dashboard", entryId, userId, initial
     <label><span>Meta description</span><textarea value={form.seoDescription} maxLength={180} onChange={(event) => update("seoDescription", event.target.value)} placeholder={form.excerpt || "Search description"} /></label>
     <label><span>Canonical URL</span><input type="url" value={form.canonicalUrl} onChange={(event) => update("canonicalUrl", event.target.value)} placeholder="https://example.com/…" /></label>
     <div className="select-field"><span>Schema type</span><ThemeSelect ariaLabel="Schema type" value={form.schemaType} onChange={(value) => update("schemaType", value)} options={["Article", "BlogPosting", "WebPage", "AboutPage"].map((value) => ({ value, label: value }))} /></div>
-    <label className="wide"><span>Custom metadata JSON</span><textarea className="metadata-editor" value={form.customMeta} onChange={(event) => update("customMeta", event.target.value)} spellCheck="false" /></label>
+    <ModelFields model={studio?.contentTypes.find(model => model.type_key === form.contentType)} metadata={form.customMeta}
+      media={studio?.media ?? []} onChange={value => update("customMeta",value)} />
+    <details className="wide"><summary>Advanced metadata</summary><label className="wide"><span>Custom metadata JSON</span><textarea className="metadata-editor" value={form.customMeta} onChange={(event) => update("customMeta", event.target.value)} spellCheck="false" /></label></details>
     <label className="upload-label wide"><span><IconUpload size={16} /> Social sharing image</span><input className="file-input" type="file" accept="image/*" disabled={uploading} onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadImage(file); }} /></label>
     {form.ogImage && <div className="social-preview wide"><img src={form.ogImage} alt="Current social sharing preview" /><button type="button" aria-label="Remove social image" onClick={() => { update("ogImage", ""); update("coverImage", ""); }}><IconTrash size={15} /></button></div>}
     {studio && studio.media.length > 0 && <div className="select-field wide"><span><IconPhoto size={16} /> Choose from media</span><ThemeSelect ariaLabel="Choose from media" value={form.ogImage} onChange={(value) => { update("ogImage", value); update("coverImage", value); }} options={[{ value: "", label: "Choose an image" }, ...studio.media.map((item) => ({ value: item.storage_path, label: item.filename }))]} /></div>}
@@ -513,6 +514,35 @@ export default function CmsStudio({ view = "dashboard", entryId, userId, initial
         <label><span>Excerpt</span><textarea className="studio-excerpt" value={form.excerpt} onChange={(event) => update("excerpt", event.target.value)} placeholder="A concise summary for cards and search." /></label>
       </div>
       {form.contentType === "page" && <CompositionDialog title={form.title} metadata={form.customMeta} onApply={value => update("customMeta", value)} />}
+      <details className="composition-pattern">
+        <summary>Reusable templates</summary>
+        <p>Download the title, excerpt, body and page design. Review the file before sharing. Import into a new draft to reuse it.</p>
+        <button type="button" className="button" onClick={() => {
+          try {
+            const pattern = patternFrom(form);
+            patternDraft(pattern, form.contentType);
+            const file = new Blob([JSON.stringify(pattern,null,2)], {type:"application/json"});
+            if (file.size > 1024 * 1024) throw new Error("This template exceeds 1 MiB.");
+            const link = document.createElement("a");
+            link.download = (form.slug || "studio") + ".pattern.json";
+            link.href = URL.createObjectURL(file);
+            link.click();
+            window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+          } catch (error) { setNotice(error instanceof Error ? error.message : "Cannot export this template."); }
+        }}>Save as template</button>
+        {!form.id && <label>Use a saved template<input type="file" accept=".json,application/json" onChange={async event => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (!file) return;
+          try {
+            if (file.size > 1024 * 1024) throw new Error("Choose a template under 1 MiB.");
+            const draft = patternDraft(JSON.parse(await file.text()),form.contentType);
+            if (window.confirm("Replace this unsaved draft with the template?")) {
+              setForm(current => current === form ? {...emptyForm(form.contentType), ...draft, author:form.author} : current);
+            }
+          } catch (error) { setNotice(error instanceof Error ? error.message : "Cannot read this template."); }
+        }} /></label>}
+      </details>
       <div className="studio-editor-tabs">
         <div><button className={editorMode === "write" ? "active" : ""} type="button" onClick={() => setEditorMode("write")}>Write</button><button className={editorMode === "preview" ? "active" : ""} type="button" onClick={() => setEditorMode("preview")}>Preview</button></div>
         <span>Markdown</span>
@@ -527,7 +557,7 @@ export default function CmsStudio({ view = "dashboard", entryId, userId, initial
           <button type="button" aria-label="Inline code" onClick={() => insertMarkdown("`", "`")}><IconCode size={18} /></button>
         </div>
         <textarea ref={bodyRef} className="markdown-editor" value={form.body} onChange={(event) => update("body", event.target.value)} spellCheck="true" aria-label="Markdown content" />
-      </> : <MarkdownPreview markdown={form.body} />}
+      </> : <ContentPreview title={form.title} body={form.body} metadata={form.contentType === "page" ? form.customMeta : undefined} />}
     </section>{seoFields}</div>
     <aside className="studio-settings">
       <section>

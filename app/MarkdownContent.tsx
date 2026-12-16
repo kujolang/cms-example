@@ -10,7 +10,15 @@ function inline(text: string): ReactNode[] {
     if (part.startsWith("**") && part.endsWith("**")) return <strong key={index}>{part.slice(2, -2)}</strong>;
     if (part.startsWith("_") && part.endsWith("_")) return <em key={index}>{part.slice(1, -1)}</em>;
     const link = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
-    if (link) return <a key={index} href={link[2]}>{link[1]}</a>;
+    if (link) {
+      try {
+        const url = new URL(link[2], "https://studio.invalid");
+        if (["http:", "https:", "mailto:", "tel:"].includes(url.protocol) && !url.username && !url.password) {
+          return <a key={index} href={link[2]}>{link[1]}</a>;
+        }
+      } catch { /* Render malformed destinations as plain text. */ }
+      return <Fragment key={index}>{link[1]}</Fragment>;
+    }
     return <Fragment key={index}>{part}</Fragment>;
   });
 }

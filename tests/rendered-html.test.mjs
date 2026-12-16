@@ -287,3 +287,35 @@ test("ships guarded theme and plugin ZIP administration", async () => {
   assert.match(inspector, /SHA-256/);
   assert.equal(JSON.parse(manifest).distribution.repository, "https://github.com/kujolang/cms-field-notes-theme");
 });
+
+test("built-in Studio tools publish a block page and serve a renamed address", async () => {
+  const cookie=await cmsSessionCookie();
+  const headers={cookie,origin:"http://localhost","Content-Type":"application/json"};
+  const open=async path=>(await render(path,{headers:{cookie}})).text();
+  assert.match(await open("/cms/plugins"),/Included in Studio/);
+  assert.match(await open("/cms/content/new?model=page"),/Open Page Builder/);
+  assert.match(await open("/cms/seo"),/Audit published copy and internal links/);
+  assert.match(await open("/cms/activity"),/CMS audit events/);
+  const entry={content_type_key:"page",author_id:"1",title:"Studio rendering check",status:"draft",slug:"studio-design-original",
+    body:"Plain copy",excerpt:"",meta:{cover_alt:"Hikers at dawn",blocks:{schema:"kujo.cms.blocks/v1",blocks:[
+      {type:"text",text:"Read the field report"}]}},seo:{}};
+  async function save(id){
+    const response=await render("/api/cms",{method:"POST",headers,body:JSON.stringify({action:"saveEntry",id,entry,term_ids:[]})});
+    assert.ok(response.ok,await response.clone().text().then(text=>text.slice(0,180)));
+    return (await response.json()).data.entry.id;
+  }
+  const id=await save();
+  assert.match(await open("/cms/content/"+id),/Revision history/);
+  entry.status="published";
+  await save(id);
+  const html=await open("/pages/studio-design-original");
+  assert.match(html,/Read the field report/);
+  assert.match(html,/alt="Hikers at dawn"/);
+  entry.slug="studio-design-current";
+  entry.meta.redirect_previous_slugs=true;
+  await save(id);
+  const previous=await render("/pages/studio-design-original",{redirect:"manual"});
+  assert.ok([307,308].includes(previous.status),"redirect status "+previous.status);
+  assert.equal(new URL(previous.headers.get("location"),"http://localhost").pathname,"/pages/studio-design-current");
+  assert.match(await open("/pages/studio-design-current"),/Read the field report/);
+});

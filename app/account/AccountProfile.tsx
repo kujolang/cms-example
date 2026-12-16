@@ -1,11 +1,12 @@
 "use client";
 /* eslint-disable @next/next/no-html-link-for-pages, @next/next/no-img-element */
 
+import ConsentChoices from "./ConsentChoices";
 import { useState } from "react";
 import { IconDeviceFloppy, IconExternalLink, IconKey, IconLogout, IconUser } from "@tabler/icons-react";
 import type { StudioUser } from "../../lib/cms-auth";
 
-export default function AccountProfile({ user }: { user: StudioUser }) {
+export default function AccountProfile({ user, showPrivacy }: { user: StudioUser; showPrivacy?: boolean }) {
   const [profile, setProfile] = useState({ display_name: user.name, first_name: user.firstName, last_name: user.lastName, bio: user.bio, website_url: user.websiteUrl, avatar_url: user.avatarUrl, x: user.social.x ?? "", linkedin: user.social.linkedin ?? "", github: user.social.github ?? "" });
   const [passwords, setPasswords] = useState({ current: "", next: "" });
   const [notice, setNotice] = useState("");
@@ -35,5 +36,6 @@ export default function AccountProfile({ user }: { user: StudioUser }) {
       <form className="account-panel" onSubmit={saveProfile}><div><p className="eyebrow">Profile</p><h2>Personal details</h2></div><div className="form-grid"><label className="wide"><span>Display name</span><input value={profile.display_name} onChange={(e) => setProfile({ ...profile, display_name: e.target.value })} /></label><label><span>First name</span><input value={profile.first_name} onChange={(e) => setProfile({ ...profile, first_name: e.target.value })} /></label><label><span>Last name</span><input value={profile.last_name} onChange={(e) => setProfile({ ...profile, last_name: e.target.value })} /></label><label className="wide"><span>Biography</span><textarea value={profile.bio} onChange={(e) => setProfile({ ...profile, bio: e.target.value })} /></label><label className="wide"><span>Website</span><input type="url" value={profile.website_url} onChange={(e) => setProfile({ ...profile, website_url: e.target.value })} /></label><label className="wide"><span>Avatar URL</span><input type="url" value={profile.avatar_url} onChange={(e) => setProfile({ ...profile, avatar_url: e.target.value })} /></label><label><span>X profile</span><input value={profile.x} onChange={(e) => setProfile({ ...profile, x: e.target.value })} /></label><label><span>LinkedIn</span><input value={profile.linkedin} onChange={(e) => setProfile({ ...profile, linkedin: e.target.value })} /></label><label className="wide"><span>GitHub</span><input value={profile.github} onChange={(e) => setProfile({ ...profile, github: e.target.value })} /></label></div><button className="button" disabled={busy}><IconDeviceFloppy size={18} /> Save profile</button></form>
       <aside className="account-side"><section className="account-panel"><p className="eyebrow">Account</p><h2>Access</h2><dl><div><dt>Email</dt><dd>{user.email}</dd></div><div><dt>Role</dt><dd>{user.role}</dd></div><div><dt>Status</dt><dd>{user.status}</dd></div></dl></section><form className="account-panel" onSubmit={changePassword}><IconKey size={20} /><h2>Change password</h2><label><span>Current password</span><input type="password" value={passwords.current} onChange={(e) => setPasswords({ ...passwords, current: e.target.value })} autoComplete="current-password" /></label><label><span>New password</span><input type="password" value={passwords.next} onChange={(e) => setPasswords({ ...passwords, next: e.target.value })} autoComplete="new-password" minLength={10} /></label><button className="button button-secondary" disabled={busy}>Update password</button></form></aside>
     </div>
+    {showPrivacy && <ConsentChoices />}
   </main>;
 }

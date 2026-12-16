@@ -76,3 +76,40 @@ test("public search reaches older entries and excludes drafts and metadata", asy
   assert.deepEqual(results.map(row=>row.href),["/pages/sample-0"]);
   assert.doesNotMatch(JSON.stringify(results),/never-return|archival term/);
 });
+
+test("account choices use a native session and reject stale consent before withdrawal",async t=>{
+  const root=process.env.CMS_REPO;
+  const {fixtureCms,listen,patch}=await import(pathToFileURL(join(root,"ecosystem/blueprints/fixture.mjs")));
+  const {createPrivacyServer}=await import(pathToFileURL(join(root,"ecosystem/packages/privacy-manager/src/server.mjs")));
+  const {readFile}=await import("node:fs/promises");
+  const {GET,POST:save}=await import("../app/api/cms/consent/route.ts");
+  const {request,base,env,scratch}=await fixtureCms(t);
+  Object.assign(process.env,env);
+  const secret=()=>randomBytes(32).toString("hex");
+  const service=await listen(t,createPrivacyServer({cmsOrigin:base,statusBearer:secret(),retentionSecret:secret(),databasePath:join(scratch,"privacy.sqlite")}));
+  const manifest=JSON.parse(await readFile(join(root,"ecosystem/packages/privacy-manager/kujo-plugin.json")));
+  const installed=await request("/v1/plugins/install",{payload:{manifest}});
+  await patch(base,env,"/v1/plugins/"+installed.plugin.id,{status:"active"});
+  const user=await request("/v1/users",{payload:{role_key:"super_admin",username:"privacy_admin",display_name:"Admin",email:"privacy@example.test",
+    password_hash:secret(),password_salt:secret(),status:"active"}});
+  const session=(await request("/v1/auth/sessions",{payload:{user_id:user.id}})).session.token;
+  const publish=await fetch(service+"/v1/policy",{method:"POST",headers:{Authorization:"Bearer "+session,"Content-Type":"application/json"},
+    body:await readFile(join(root,"ecosystem/packages/privacy-manager/examples/policy.json"),"utf8")});
+  assert.equal(publish.status,201,await publish.text());
+  const url="https://studio.example.test/api/cms/consent";
+  const options={Cookie:"kujo_cms_session="+session,"Content-Type":"application/json",Origin:"https://studio.example.test"};
+  const current=()=>GET(new Request(url,{headers:options}));
+  const write=(expected_revision,grants,origin=options.Origin)=>save(new Request(url,{headers:{...options,Origin:origin},method:"POST",
+    body:JSON.stringify({expected_policy:1,expected_revision,grants})}));
+  delete process.env.CMS_PRIVACY_OPERATOR_URL;
+  assert.equal((await current()).status,404);
+  process.env.CMS_PRIVACY_OPERATOR_URL=service;
+  assert.equal((await GET(new Request(url))).status,401);
+  assert.equal((await write(0,[],"https://other.example.test")).status,403);
+  assert.equal((await write(0,["usage_metrics"])).status,200);
+  const first=await (await current()).json();
+  assert.deepEqual(first.purposes.filter(p=>p.enabled).map(p=>p.key),["usage_metrics"]);
+  assert.equal((await write(0,[])).status,409);
+  assert.equal((await write(first.revision,[])).status,200);
+  assert.ok((await (await current()).json()).purposes.every(p=>!p.enabled));
+});

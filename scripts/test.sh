@@ -46,6 +46,7 @@ export CMS_STUDIO_ALLOW_DEMO_USERS=true
   CMS_DB_PATH="${TEST_DIR}/cms.db" \
   CMS_CORS_ORIGIN=http://localhost \
   CMS_API_TOKEN="${CMS_API_TOKEN}" \
+  CMS_RATE_MAX_REQUESTS=1200 \
   CMS_MAX_BODY_BYTES=24000000 \
   CMS_EXTENSION_INBOX_DIR="${TEST_DIR}/extensions/inbox" \
   CMS_EXTENSION_STORE_DIR="${TEST_DIR}/extensions/installed" \

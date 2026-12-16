@@ -291,7 +291,11 @@ test("ships guarded theme and plugin ZIP administration", async () => {
 test("built-in Studio tools publish a block page and serve a renamed address", async () => {
   const cookie=await cmsSessionCookie();
   const headers={cookie,origin:"http://localhost","Content-Type":"application/json"};
-  const open=async path=>(await render(path,{headers:{cookie}})).text();
+  const open=async path=>{
+    const response=await render(path,{headers:{cookie}});
+    assert.equal(response.status,200,path+" status "+response.status);
+    return response.text();
+  };
   assert.match(await open("/cms/plugins"),/Included in Studio/);
   assert.match(await open("/cms/content/new?model=page"),/Open Page Builder/);
   assert.match(await open("/cms/seo"),/Audit published copy and internal links/);

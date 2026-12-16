@@ -1,0 +1,208 @@
+{
+  "agent_control_center": [
+    "plugin-agent_control_center/agents-summary",
+    "/v1/status",
+    "admin.plugins",
+    [
+      "agents",
+      "assignments",
+      "evidence_references"
+    ]
+  ],
+  "automation": [
+    "plugin-automation/automation-summary",
+    "/v1/status",
+    "admin.plugins",
+    [
+      "queued",
+      "pending_approval",
+      "completed",
+      "failed"
+    ]
+  ],
+  "bookings": [
+    "plugin-bookings/bookings-status",
+    "/v1/status",
+    "admin.settings",
+    [
+      "upcoming"
+    ]
+  ],
+  "community": [
+    "plugin-community/community-status",
+    "/v1/status",
+    "admin.settings",
+    [
+      "discussion_threads",
+      "open_reports"
+    ]
+  ],
+  "crm": [
+    "plugin-crm/crm-status",
+    "/v1/status",
+    "admin.settings",
+    [
+      "contacts",
+      "organizations"
+    ]
+  ],
+  "discounts_coupons": [
+    "plugin-discounts_coupons/discounts-status",
+    "/v1/status",
+    "admin.settings",
+    [
+      "coupons",
+      "redemptions"
+    ]
+  ],
+  "donations": [
+    "plugin-donations/donations-summary",
+    "/v1/admin/summary",
+    "admin.plugins",
+    [
+      "campaigns",
+      "confirmed",
+      "needs_review"
+    ]
+  ],
+  "editorial_workflow": [
+    "plugin-editorial_workflow/editorial-status",
+    "/v1/status",
+    "admin.settings",
+    [
+      "assignments",
+      "queued"
+    ]
+  ],
+  "events": [
+    "plugin-events/events-status",
+    "/v1/status",
+    "admin.settings",
+    [
+      "registrations"
+    ]
+  ],
+  "forms_builder": [
+    "plugin-forms_builder/forms-summary",
+    "/v1/admin/summary",
+    "admin.plugins",
+    [
+      "forms",
+      "pending"
+    ]
+  ],
+  "job_board": [
+    "plugin-job_board/jobs-status",
+    "/v1/status",
+    "admin.settings",
+    [
+      "retention_days"
+    ]
+  ],
+  "lead_manager": [
+    "plugin-lead_manager/leads-status",
+    "/v1/status",
+    "admin.settings",
+    [
+      "leads",
+      "due"
+    ]
+  ],
+  "learning_management": [
+    "plugin-learning_management/learning-status",
+    "/v1/status",
+    "admin.settings",
+    [
+      "enrollments",
+      "certificates"
+    ]
+  ],
+  "localization": [
+    "plugin-localization/localization-status",
+    "/v1/status",
+    "admin.settings",
+    [
+      "groups",
+      "translations",
+      "rejected"
+    ]
+  ],
+  "media_manager": [
+    "plugin-media_manager/media-status",
+    "/v1/status",
+    "admin.settings",
+    [
+      "collections"
+    ]
+  ],
+  "memberships": [
+    "plugin-memberships/memberships-status",
+    "/v1/status",
+    "admin.settings",
+    [
+      "active_grants",
+      "private_resources"
+    ]
+  ],
+  "newsletter": [
+    "plugin-newsletter/newsletter-status",
+    "/v1/status",
+    "admin.settings",
+    [
+      "active",
+      "queued"
+    ]
+  ],
+  "payments": [
+    "plugin-payments/payments-summary",
+    "/v1/admin/summary",
+    "admin.plugins",
+    [
+      "incomplete",
+      "paid",
+      "undelivered",
+      "pending_refunds"
+    ]
+  ],
+  "privacy_manager": [
+    "plugin-privacy_manager/privacy-status",
+    "/v1/status",
+    "admin.settings",
+    [
+      "pending",
+      "approved"
+    ]
+  ],
+  "reviews_testimonials": [
+    "plugin-reviews_testimonials/reviews-summary",
+    "/v1/admin/summary",
+    "admin.plugins",
+    [
+      "collections",
+      "pending",
+      "public_reviews"
+    ]
+  ],
+  "social_publisher": [
+    "plugin-social_publisher/social-summary",
+    "/v1/status",
+    "admin.plugins",
+    [
+      "drafts",
+      "scheduled",
+      "delivered",
+      "needs_review"
+    ]
+  ],
+  "subscriptions": [
+    "plugin-subscriptions/subscriptions-summary",
+    "/v1/admin/summary",
+    "admin.plugins",
+    [
+      "subscriptions",
+      "active",
+      "past_due",
+      "pending_delivery"
+    ]
+  ]
+}

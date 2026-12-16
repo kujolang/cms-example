@@ -1,3 +1,6 @@
+import { mediaType, readLimitedBody } from "./http-body";
+import { queues, queueOrigin, projectQueue } from "./plugin-queues";
+import reports from "./plugin-reports.json";
 import { authenticateStudioIdentity, hasNativePermission } from "./cms-auth";
 import { CmsResponseError, cmsServerRequest } from "./cms-server-client";
 
@@ -41,7 +44,7 @@ function recordedFailure(error: unknown): Denied {
   return { status: 503 };
 }
 
-async function authorizeAbility(workspace: Workspace, session: string): Promise<{ status: 200 } | Denied> {
+async function authorizeAbility(workspace: Pick<Workspace,"ability"|"plugin"|"endpoint"> | { ability: string; plugin: string; endpoint: string }, session: string, permission: string = workspacePermission): Promise<{ status: 200 } | Denied> {
   try {
     const value = await cmsServerRequest<unknown>(`/v1/abilities/${workspace.ability}`, {
       session, signal: AbortSignal.timeout(5000),
@@ -50,7 +53,7 @@ async function authorizeAbility(workspace: Workspace, session: string): Promise<
     const annotations = dataRecord(descriptor?.annotations);
     const execution = dataRecord(descriptor?.external_execution);
     if (descriptor?.name !== workspace.ability || descriptor.source !== "plugin" ||
-        descriptor.source_key !== workspace.plugin || descriptor.permission !== workspacePermission || descriptor.enabled !== true ||
+        descriptor.source_key !== workspace.plugin || descriptor.permission !== permission || descriptor.enabled !== true ||
         annotations?.readonly !== true || annotations.requires_confirmation !== false ||
         execution?.runtime !== "plugin" || execution.method !== "GET" || execution.path !== workspace.endpoint) return { status: 404 };
     return { status: 200 };
@@ -202,4 +205,45 @@ function formsReport(value: unknown): FormsReport | null {
 
 export function readForms(request: Request) {
   return invokeReport(request, formsWorkspace, {}, formsReport);
+}
+
+export async function readPluginMetrics(request: Request, key: string) {
+  if (!Object.hasOwn(reports, key)) return { status: 404 };
+  const [ability, endpoint, permission, fields] = reports[key as keyof typeof reports] as [string,string,string,string[]];
+  const session = await workspaceSession(request);
+  if (session.status !== 200) return session;
+  const checked = await authorizeAbility({ability, endpoint, plugin:key}, session.token, permission);
+  if (checked.status !== 200) return checked;
+  try {
+    const result = dataRecord(await cmsServerRequest<unknown>(`/v1/abilities/${ability}/run`, {
+      method: "POST", session: session.token, body: JSON.stringify({input:{}}), signal: AbortSignal.timeout(12000)
+    }));
+    const values = dataRecord(result?.result);
+    if (result?.ability !== ability || !values || fields.some(field => !count(values[field]))) return { status: 503 };
+    return { status: 200, data: Object.fromEntries(fields.map(field=>[field,values[field]])) };
+  } catch (error) { return recordedFailure(error); }
+}
+
+// Targets are configured by the server operator, never read from plugin settings.
+export async function readPluginQueue(request:Request,key:string) {
+  const origin=queueOrigin(process.env.CMS_STUDIO_OPERATOR_ORIGINS,key);
+  if(!origin)return {status:503};
+  const session=await workspaceSession(request);
+  if(session.status!==200)return session;
+  try {
+    const catalog=await cmsServerRequest<{plugins?:{status?:string,manifest?:{key?:string}}[]}>("/v1/extensions/catalog",{
+      session:session.token,signal:AbortSignal.timeout(5000)
+    });
+    if(!catalog.plugins?.some(item=>item.status==="active"&&item.manifest?.key===key))return {status:404};
+    const response=await fetch(new URL(queues[key][0],origin),{
+      headers:key==="commerce"?{}:{Authorization:"Bearer "+session.token},
+      cache:"no-store",redirect:"error",signal:AbortSignal.timeout(8000)
+    });
+    if(!response.ok||mediaType(response.headers)!=="application/json"){
+      await response.body?.cancel();
+      return {status:[401,403].includes(response.status)?403:503};
+    }
+    const payload=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(await readLimitedBody(response,512*1024)));
+    return {status:200,data:projectQueue(key,payload)};
+  } catch {return {status:503};}
 }

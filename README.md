@@ -287,3 +287,13 @@ not share discovery responses between operators. Platform identities without
 a native session need full site permission for AI administration. Blueprints
 require full site permission. Model changes require a native settings
 administrator with cms.write.
+
+### Plugin workspaces
+
+Open **Plugins → Settings & tools**. Save persists the defaults on this site. Undo cancels edits, and Restore defaults stages the package values for review. Replace earlier 1.0.0 ZIPs with current builds to expose their fields. A concurrent change requires reopening the workspace before saving.
+
+The right panel is a working example with editable inputs, calculated results and draft exports. It does not publish content, submit orders or overwrite a provider’s configuration. For CSV imports use title, slug and body, with optional type and excerpt. The export contains an array of import batches. Submit each batch separately for preview by the importer.
+
+Live summaries use the installed read-only CMS abilities. For record browsing, set the server-only **CMS_STUDIO_OPERATOR_ORIGINS** binding to a JSON object mapping approved plugin keys to dedicated trusted service origins, for example `{"crm":"https://crm.example.org"}`. Only use services you trust with native user sessions. Studio verifies the active installation, fixes each GET path and sends the operator’s session to that service (except the public product list). Redirects are disabled. The plugin enforces its own permissions. No setting or browser parameter can supply the host. Studio shows selected columns from up to 25 first-page records. The text filter applies only to those results.
+
+See `lib/plugin-queues.ts` for the supported record collections and `lib/plugin-reports.json` for aggregate fields. Configure service credentials on the server. Use the dedicated Forms and Analytics screens for full reports.

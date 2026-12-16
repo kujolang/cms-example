@@ -15,6 +15,9 @@ import {
 import { themeChecks, pluginChecks } from "../../lib/extension-checks";
 import { noticeFor, suiteFor, type Setup } from "../../lib/plugin-guide";
 import type { ExtensionAccess } from "../../lib/studio-access";
+import { PluginTool } from "./PluginTool";
+import { tools } from "../../lib/plugin-tools";
+import defaults from "../../lib/plugin-defaults.json";
 import ExtensionCatalog from "./ExtensionCatalog";
 import type { AvailableCatalog, CatalogEntry } from "../../lib/first-party-catalog";
 import type { ExtensionData, ExtensionRuntimeCheck, InstalledExtension } from "../../lib/cms-studio-data";
@@ -86,12 +89,25 @@ function SettingsInput({ field, value, onChange }: { field: SettingsField; value
   return <input type="number" step={field.type === "integer" ? 1 : "any"} min={field.min} max={field.max} value={value ?? ""} onChange={(event) => onChange(event.target.value)} />;
 }
 
-function ExtensionSettingsPanel({ kind, id, name }: { kind: Kind; id: number; name: string }) {
+function ExtensionSettingsPanel({ kind, id, name, plugin }: { plugin?: string; kind: Kind; id: number; name: string }) {
   const [open, setOpen] = useState(false);
   const [working, setWorking] = useState(false);
   const [snapshot, setSnapshot] = useState<ExtensionSettings | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState("");
+
+  const dialog = useRef<HTMLDialogElement>(null);
+  const close = () => {
+    if (working || (Object.keys(draft).length && !window.confirm("Discard unsaved settings?"))) return;
+    dialog.current?.close();
+    setOpen(false);
+  };
+  useEffect(() => {
+    if (!open) return;
+    const modal = dialog.current;
+    modal?.showModal();
+    return () => modal?.close();
+  }, [open]);
 
   const toggle = async () => {
     if (open) {
@@ -147,22 +163,54 @@ function ExtensionSettingsPanel({ kind, id, name }: { kind: Kind; id: number; na
   };
 
   const panelId = `${kind}-settings-${id}`;
+  const baseline = plugin && Object.hasOwn(defaults,plugin) ? defaults[plugin as keyof typeof defaults] : undefined;
+  const effective: Record<string,SettingValue> = {...baseline,...snapshot?.values};
+  let valid = true;
+  for (const field of snapshot?.fields ?? []) {
+    if (!Object.hasOwn(draft,field.key)) continue;
+    const value = settingsValue(field,draft[field.key]);
+    if (value === undefined || (typeof value === "number" && (!Number.isFinite(value) ||
+      (field.type === "integer" && !Number.isSafeInteger(value)) ||
+      value < (field.min ?? -Infinity) || value > (field.max ?? Infinity)))) valid = false;
+    else effective[field.key] = value;
+  }
+  const compatible = baseline && Object.entries(baseline).every(([key,value]) =>
+    snapshot?.fields.some(field=>field.key===key) && typeof effective[key]===typeof value);
+  const dirty = Object.keys(draft).length > 0;
   return <div className="extension-settings">
-    <button type="button" className="button button-small button-secondary" aria-controls={panelId} aria-expanded={open} aria-label={`${open ? "Close settings" : "Settings"} for ${name}`} disabled={working} onClick={() => void toggle()}>
-      {open ? "Close settings" : "Settings"}
-    </button>
-    <div id={panelId} hidden={!open}>
-      {working && !snapshot && <p role="status">Loading settings…</p>}
-      {snapshot && (snapshot.fields.length > 0 ? <form onSubmit={save} aria-label={`Settings for ${name}`}>
-        <fieldset disabled={working}>
-          {snapshot.fields.map((field) => <label key={field.key}>{field.label}<SettingsInput field={field}
-            value={Object.hasOwn(draft, field.key) ? draft[field.key] : Object.hasOwn(snapshot.values, field.key) ? String(snapshot.values[field.key]) : undefined}
-            onChange={(value) => setDraft((current) => ({ ...current, [field.key]: value }))} /></label>)}
-          <button className="button button-small" disabled={Object.keys(draft).length === 0} type="submit">{working ? "Saving…" : "Save settings"}</button>
-        </fieldset>
-      </form> : <p>No editable settings are declared.</p>)}
-      {feedback && <p role="status">{feedback}</p>}
-    </div>
+    <button type="button" className="button button-small button-secondary" aria-haspopup="dialog" aria-expanded={open}
+      aria-label={`Settings for ${name}`} onClick={()=>void toggle()}>Settings{baseline?" & tools":""}</button>
+    {open && <dialog ref={dialog} className="plugin-dialog" aria-labelledby={panelId} onCancel={e=>{e.preventDefault(); close();}}>
+      <header><div><p className="eyebrow">{plugin?suiteFor(plugin):"Theme"}</p><h2 id={panelId}>{name}</h2></div>
+        <button type="button" className="button button-small button-secondary" disabled={working} onClick={close}>Close</button>
+      </header>
+      {working&&!snapshot&&<p role="status">Loading settings…</p>}
+      <div className="plugin-body">
+        <section>
+          <p className="eyebrow">Configuration</p><h3>{baseline?"Studio defaults":"Settings"}</h3>
+          {baseline&&<p>Save these defaults for everyone using this workspace. Service credentials and runtime policies stay on the server.</p>}
+          {snapshot && (snapshot.fields.length ? <form onSubmit={save} aria-label={`Settings for ${name}`}>
+            <fieldset disabled={working}>
+              {snapshot.fields.map(field=><label key={field.key}>{field.label}<SettingsInput field={field}
+                value={draft[field.key] ?? (effective[field.key]===undefined?undefined:String(effective[field.key]))}
+                onChange={value=>{setFeedback("");setDraft(current=>({...current,[field.key]:value}));}}/>
+                {field.min!==undefined&&field.max!==undefined&&<small>{field.min} to {field.max}</small>}
+              </label>)}
+              <div className="tool-actions">
+                <button className="button button-small" disabled={!dirty||!valid} type="submit">{working?"Saving…":"Save settings"}</button>
+                <button className="button button-small button-quiet" type="button" disabled={!dirty} onClick={()=>{setDraft({});setFeedback("");}}>Undo edits</button>
+                {compatible&&<button type="button" className="button button-small button-quiet" onClick={()=>{
+                  setDraft(Object.fromEntries(Object.entries(baseline).map(([key,value])=>[key,String(value)])));
+                  setFeedback("Defaults staged. Save to apply.");
+                }}>Restore defaults</button>}
+              </div>
+            </fieldset>
+          </form> : <p>{baseline?"Install the updated 1.0.0 ZIP with Replace or roll back to enable workspace settings.":"This package has no editable fields."}</p>)}
+          <p role="status">{feedback||(!valid?"Check the field limits.":dirty?"Unsaved changes":"")}</p>
+        </section>
+        {plugin && compatible && Object.hasOwn(tools,plugin) && <PluginTool plugin={plugin} settings={effective}/>}
+      </div>
+    </dialog>}
   </div>;
 }
 
@@ -364,7 +412,7 @@ export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData,
                 <SetupPanel key={item.manifest.key + item.status + refreshKey} plugin={item.manifest.key} />
               </>}
               {task && <details className="extension-receipt"><summary>What to check on a test site</summary><p>{task}</p></details>}
-              <ExtensionSettingsPanel kind={kind} id={item.id} name={item.manifest.name} />
+              <ExtensionSettingsPanel plugin={kind==="plugin"?item.manifest.key:undefined} kind={kind} id={item.id} name={item.manifest.name} />
               {canCheck && check && <div role="status">
                 {check.connectors.length ? <ul>{check.connectors.map(connector => <li key={connector.key}>{connector.label} · {connector.status}</li>)}</ul> : "No runtime connectors are registered."}
               </div>}

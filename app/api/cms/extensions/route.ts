@@ -1,3 +1,4 @@
+import { readPluginMetrics, readPluginQueue } from "../../../../lib/operator-workspaces";
 import { setupReport } from "../../../../lib/plugin-guide";
 import { HttpBodyError, mediaType, readForm, readJsonObject } from "../../../../lib/http-body";
 import { authenticateStudioIdentity, hasCapability, hasNativePermission } from "../../../../lib/cms-auth";
@@ -78,6 +79,17 @@ export async function GET(request: Request) {
   const auth = await authorize(request);
   if ("response" in auth) return auth.response;
   const parameters = new URL(request.url).searchParams;
+  if (parameters.get("view") === "records") {
+    const page=await readPluginQueue(request,parameters.get("key")??"");
+    if(page.status===200 && "data" in page)return reply(page.data);
+    return reply(page.status===403?"Your account cannot read these records.":"Connect the trusted operator service and activate this plugin to read records.",page.status);
+  }
+  if (parameters.get("view") === "metrics") {
+    const report = await readPluginMetrics(request, parameters.get("key") ?? "");
+    if (report.status === 200 && "data" in report) return reply(report.data);
+    return reply(report.status === 403 ? "Your account cannot read this report." :
+      "The report needs an active plugin and a connected service. Check runtime in Plugins.", report.status);
+  }
   if (parameters.get("view") === "setup") {
     if (!hasNativePermission(auth.identity, "admin.plugins") || !auth.identity.session) return reply("Plugin administration required.", 403);
     const key = parameters.get("key") ?? "";

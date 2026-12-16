@@ -1,0 +1,203 @@
+{
+  "accessibility": {
+    "contrast_level": "AA",
+    "text_size": "normal"
+  },
+  "activity_log": {
+    "action_filter": "entry.compose",
+    "review_days": 7
+  },
+  "affiliate_manager": {
+    "commission_bps": 800,
+    "hold_days": 30
+  },
+  "agent_control_center": {
+    "allowance": 3,
+    "review_hours": 24
+  },
+  "ai_editorial_assistant": {
+    "max_words": 120,
+    "task": "summary"
+  },
+  "analytics": {
+    "grouping": "day",
+    "report_days": 30
+  },
+  "automation": {
+    "attempts": 3,
+    "delay_minutes": 5
+  },
+  "backup_restore": {
+    "daily_copies": 7,
+    "weekly_copies": 4
+  },
+  "bookings": {
+    "buffer_minutes": 15,
+    "slot_minutes": 45
+  },
+  "campaign_manager": {
+    "medium": "email",
+    "source_name": "newsletter"
+  },
+  "client-portal": {
+    "audience": "project team",
+    "review_days": 14
+  },
+  "comments": {
+    "character_limit": 1000,
+    "link_limit": 1
+  },
+  "commerce": {
+    "low_units": 5,
+    "reserve_units": 2
+  },
+  "community": {
+    "age_hours": 24,
+    "report_limit": 3
+  },
+  "content_blocks": {
+    "alignment": "start",
+    "heading_level": "H2"
+  },
+  "content_importer": {
+    "batch_size": 25,
+    "separator": "comma"
+  },
+  "content_models": {
+    "mandatory": true,
+    "model_kind": "text"
+  },
+  "content_templates": {
+    "heading_level": "H2",
+    "pattern": "article"
+  },
+  "crm": {
+    "follow_days": 3,
+    "lead_stage": "prospect"
+  },
+  "custom_fields": {
+    "field_type": "text",
+    "mandatory": true
+  },
+  "digital_downloads": {
+    "access_hours": 48,
+    "download_limit": 3
+  },
+  "directories": {
+    "listing_type": "business",
+    "show_contact": false
+  },
+  "discounts_coupons": {
+    "min_total": 2500,
+    "rate_percent": 15
+  },
+  "donations": {
+    "goal_cents": 100000,
+    "suggested_cents": 2500
+  },
+  "editorial_workflow": {
+    "review_hours": 48,
+    "separate_review": true
+  },
+  "events": {
+    "capacity": 100,
+    "waitlist": true
+  },
+  "forms_builder": {
+    "minutes_each": 5,
+    "pending_limit": 10
+  },
+  "job_board": {
+    "open_days": 30,
+    "workplace": "remote"
+  },
+  "lead_manager": {
+    "default_channel": "email",
+    "response_hours": 4
+  },
+  "learning_management": {
+    "attempt_limit": 3,
+    "passing_percent": 80
+  },
+  "localization": {
+    "source_locale": "en",
+    "target_locale": "fr"
+  },
+  "media_manager": {
+    "alt_required": true,
+    "max_kib": 500
+  },
+  "memberships": {
+    "grace_days": 7,
+    "term_days": 365
+  },
+  "newsletter": {
+    "pause_minutes": 5,
+    "send_size": 100
+  },
+  "page_builder": {
+    "gutter": 24,
+    "preview_width": "phone"
+  },
+  "payments": {
+    "currency": "USD",
+    "tolerance_cents": 0
+  },
+  "performance": {
+    "response_ms": 600,
+    "size_kib": 1024
+  },
+  "popup-builder": {
+    "cooldown_days": 7,
+    "trigger": "delay"
+  },
+  "privacy_manager": {
+    "reminder_days": 3,
+    "response_days": 21
+  },
+  "publishing_house": {
+    "channels": "website",
+    "review_required": true
+  },
+  "redirect_manager": {
+    "keep_query": false,
+    "redirect_code": "301"
+  },
+  "reviews_testimonials": {
+    "rating_floor": 4,
+    "require_consent": true
+  },
+  "schema_builder": {
+    "language": "en",
+    "schema_type": "Article"
+  },
+  "search": {
+    "match_mode": "all",
+    "result_limit": 10
+  },
+  "security_center": {
+    "max_age": 14,
+    "severity": "high"
+  },
+  "seo_toolkit": {
+    "description_limit": 160,
+    "title_limit": 60
+  },
+  "shipping": {
+    "base_cents": 500,
+    "free_cents": 10000,
+    "per_kilo": 150
+  },
+  "social_publisher": {
+    "network": "Bluesky",
+    "reserve_chars": 25
+  },
+  "subscriptions": {
+    "billing_cycle": "monthly",
+    "reminder_days": 7
+  },
+  "taxes": {
+    "price_mode": "exclusive",
+    "rate_bps": 825
+  }
+}

@@ -75,3 +75,17 @@ test("block-only pages get readable fallback text without overwriting custom pro
   assert.equal(designFallback("Demo","",meta),"Our work\n\nSee more");
   assert.equal(designFallback("Demo","Handwritten",meta),"Handwritten");
 });
+
+test("preview maps mixed heading findings to exact nodes without serializing DOM references", async () => {
+  const {auditDocument} = await import("../lib/document-audit.mjs");
+  const headings = ["H1", "H3", "H2", "H4"].map(tagName => ({tagName, getAttribute: () => null}));
+  const targets = [];
+  const report = auditDocument({
+    URL: "https://studio.example/preview",
+    querySelectorAll: selector => selector.startsWith("h1,") ? headings : [],
+  }, {onFinding: target => targets.push(target)});
+  assert.deepEqual(report.groups[0].findings.map(item => item.code), ["heading-level", "heading-level"]);
+  assert.equal(targets[0], headings[1]);
+  assert.equal(targets[1], headings[3]);
+  assert.ok(!JSON.stringify(report).includes("tagName"));
+});

@@ -729,3 +729,4 @@ input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visib
 .model-designer fieldset fieldset { flex-basis: 100%; padding-block: .8rem; border-block-start: 1px solid var(--line); }
 .model-designer label { display: grid; gap: .3rem; max-width: 100%; }
 .model-designer :is(input:not([type=checkbox]),select,textarea,button) { padding: .65rem; border: 1px solid var(--line); max-width: 100%; font: inherit; }
+.preview-document :focus { outline: 3px solid currentColor; outline-offset: 4px; }

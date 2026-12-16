@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
+import { suiteFor, noticeFor } from "../../lib/plugin-guide";
 import { useEffect, useState } from "react";
 import { IconDownload, IconExternalLink } from "@tabler/icons-react";
 import type { InstalledExtension } from "../../lib/cms-studio-data";
@@ -43,7 +44,7 @@ export default function ExtensionCatalog({
   const terms = query.trim().toLowerCase().split(/\s+/);
   const matches = packages.filter((entry) =>
     (!category || entry.category === category) && (!verification || entry.verification === verification) &&
-    terms.every((term) => [entry.name, entry.key, entry.description, entry.category, ...entry.dependencies]
+    terms.every((term) => [entry.name, entry.key, entry.kind === "plugin" ? suiteFor(entry.key) : "", entry.description, entry.category, ...entry.dependencies]
       .some((field) => field.toLowerCase().includes(term))),
   );
   const installedByKey = new Map(
@@ -86,6 +87,7 @@ export default function ExtensionCatalog({
             <div className="extension-card-body">
               <div className="extension-title"><div><h3>{entry.name}</h3><span>v{entry.version}</span></div></div>
               <p>{entry.description}</p>
+              {entry.kind === "plugin" && <><strong>{suiteFor(entry.key)}</strong>{noticeFor(entry.key) && <p>{noticeFor(entry.key)}</p>}</>}
               <div className="extension-tags">
                 <span>{entry.category}</span>
                 <span>{entry.verification === "verified" ? "Catalog verified" : "Unverified"}</span>

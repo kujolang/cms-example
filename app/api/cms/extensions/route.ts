@@ -1,3 +1,4 @@
+import { setupReport } from "../../../../lib/plugin-guide";
 import { HttpBodyError, mediaType, readForm, readJsonObject } from "../../../../lib/http-body";
 import { authenticateStudioIdentity, hasCapability, hasNativePermission } from "../../../../lib/cms-auth";
 import { inspectExtensionPackage, MAX_ARCHIVE } from "../../../../lib/extension-package";
@@ -77,6 +78,15 @@ export async function GET(request: Request) {
   const auth = await authorize(request);
   if ("response" in auth) return auth.response;
   const parameters = new URL(request.url).searchParams;
+  if (parameters.get("view") === "setup") {
+    if (!hasNativePermission(auth.identity, "admin.plugins") || !auth.identity.session) return reply("Plugin administration required.", 403);
+    const key = parameters.get("key") ?? "";
+    if (!/^[a-z][a-z0-9_-]{0,63}$/.test(key) || parameters.getAll("key").length !== 1) return reply("Invalid plugin.", 400);
+    try {
+      const state = await cmsRequest("/v1/extensions/plugins/" + key, { session: auth.identity.session });
+      return reply(setupReport(key, state));
+    } catch { return reply("Plugin setup could not be verified.", 502); }
+  }
   if (parameters.get("view") === "available") return reply(await loadFirstPartyCatalog());
   if (parameters.get("view") === "settings") {
     const kind = parameters.get("kind");

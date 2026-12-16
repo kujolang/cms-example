@@ -12,6 +12,7 @@ import {
   IconX,
 } from "@tabler/icons-react";
 
+import { noticeFor, suiteFor, suites, type Setup } from "../../lib/plugin-guide";
 import ExtensionCatalog from "./ExtensionCatalog";
 import type { AvailableCatalog, CatalogEntry } from "../../lib/first-party-catalog";
 import type { ExtensionData, ExtensionRuntimeCheck, InstalledExtension } from "../../lib/cms-studio-data";
@@ -27,6 +28,29 @@ async function extensionRequest<T>(options?: RequestInit, query?: URLSearchParam
   }
   if (!response.ok || !payload.ok || payload.data === undefined) throw new Error(payload.error ?? "The extension request failed.");
   return payload.data;
+}
+
+function SetupPanel({ plugin }: { plugin: string }) {
+  const [report, setReport] = useState<Setup | null>(null);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function inspect() {
+    setBusy(true);
+    setMessage("Checking configuration…");
+    setReport(null);
+    try {
+      setReport(await extensionRequest<Setup>(undefined, new URLSearchParams({ view: "setup", key: plugin })));
+      setMessage("");
+    } catch { setMessage("Setup unavailable. Check permissions and try again."); }
+    finally { setBusy(false); }
+  }
+  return <div>
+    <button className="button button-small button-quiet" type="button" disabled={busy} onClick={inspect}>Review setup</button>
+    <div role="status">{message}{report && <>
+      {report.actions.length ? <ul>{report.actions.map(action => <li key={action}>{action}</li>)}</ul> : <p>Configuration passed. Check runtime connectivity separately.</p>}
+      <p>{report.abilities} declared abilities · {report.connectors} connectors</p>
+    </>}</div>
+  </div>;
 }
 
 function loadAvailable(signal: AbortSignal) {
@@ -144,6 +168,7 @@ export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData 
   const [data, setData] = useState<ExtensionData | null>(initialData);
   const [showCatalog, setShowCatalog] = useState(false);
   const [query, setQuery] = useState("");
+  const [suite, setSuite] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [checks, setChecks] = useState<Record<number, ExtensionRuntimeCheck>>({});
   const [release, setRelease] = useState<CatalogEntry | null>(null);
@@ -279,6 +304,7 @@ export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData 
   const items = kind === "theme" ? data?.catalog.themes ?? [] : data?.catalog.plugins ?? [];
   const terms = query.toLowerCase().trim().split(/\s+/);
   const filtered = items.filter(({ status, manifest }) =>
+    (kind !== "plugin" || !suite || suiteFor(manifest.key) === suite) &&
     (!statusFilter || status === statusFilter) &&
     terms.every((term) => [manifest.name, manifest.key, manifest.description ?? "", manifest.version]
       .some((value) => value.toLowerCase().includes(term))),
@@ -298,6 +324,9 @@ export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData 
 
       <div className="extension-filters">
         <label>Search installed {kind}s<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+        {kind === "plugin" && <label>Product group<select value={suite} onChange={event => setSuite(event.target.value)}>
+          <option value="">All groups</option>{[...Object.keys(suites), "Other"].map(group => <option key={group}>{group}</option>)}
+        </select></label>}
         <label>Status<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
           <option value="">All statuses</option><option value="active">Active in CMS</option><option value="inactive">Inactive</option>{kind === "plugin" && <option value="blocked">Blocked</option>}
         </select></label>
@@ -326,6 +355,11 @@ export default function ExtensionsWorkspace({ kind, refreshKey = 0, initialData 
                 {canCheck && <button type="button" className="button button-small button-quiet" disabled={working} onClick={() => void checkRuntime(item.id)}>Check runtime</button>}
                 {repository && <a className="button button-small button-quiet" href={repository} target="_blank" rel="noreferrer"><IconExternalLink size={16} /><span>Source</span></a>}
               </div>
+              {kind === "plugin" && <>
+                <strong>{suiteFor(item.manifest.key)}</strong>
+                {noticeFor(item.manifest.key) && <p>{noticeFor(item.manifest.key)}</p>}
+                <SetupPanel key={item.manifest.key + item.status + refreshKey} plugin={item.manifest.key} />
+              </>}
               <ExtensionSettingsPanel kind={kind} id={item.id} name={item.manifest.name} />
               {canCheck && check && <div role="status">
                 {check.connectors.length ? <ul>{check.connectors.map(connector => <li key={connector.key}>{connector.label} · {connector.status}</li>)}</ul> : "No runtime connectors are registered."}

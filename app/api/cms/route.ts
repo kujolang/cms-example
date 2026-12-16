@@ -1,3 +1,4 @@
+import { studioAudit } from "../../../lib/studio-audit";
 import { HttpBodyError, mediaType, readForm, readJsonObject } from "../../../lib/http-body";
 import { authenticateStudioRequest, hasCapability, type CmsCapability } from "../../../lib/cms-auth";
 import { createCmsUser, derivePassword, updateCmsUser, updateRegistrationSettings, updateSocialSharingSettings } from "../../../lib/cms-user-store";
@@ -37,6 +38,13 @@ export async function GET(request: Request) {
   if (!user) return response("Sign in to access CMS Studio.", 401);
   if (!hasCapability(user, "view_content")) return denied("view_content");
   try {
+    if (requestUrl.searchParams.get("resource") === "seo-audit") {
+      if (!hasCapability(user, "manage_seo")) return denied("manage_seo");
+      const offset = Number(requestUrl.searchParams.get("offset") ?? 0);
+      if (!Number.isSafeInteger(offset) || offset < 0 || offset > 10000000 || offset % 100 !== 0) return response("Invalid audit position.", 400);
+      try { return response(await studioAudit(requestUrl.origin, offset)); }
+      catch { return response("Audit incomplete. Check the public CMS connection and retry.", 503); }
+    }
     if (requestUrl.searchParams.get("resource") === "seo") {
       if (!hasCapability(user, "manage_seo")) return denied("manage_seo");
       const upstreamQuery = new URLSearchParams();

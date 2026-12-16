@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import SeoAudit from "./SeoAudit";
 import {
   IconAlertTriangle,
   IconBrandBluesky,
@@ -144,6 +145,7 @@ export default function SeoWorkspace({ contentTypes, initialSharing, initialRepo
   const EditingNetworkIcon = editingNetworkOption?.icon;
 
   return <>
+    <SeoAudit />
     {notice && <p className="studio-notice seo-notice" aria-live="polite">{notice}</p>}
     <div className="seo-overview seo-overview-rich">
       <article><span>Total inventory</span><b>{report.summary.total ?? 0}</b><small>Across every content model</small></article>

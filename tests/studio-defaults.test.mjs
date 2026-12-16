@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { POST } from "../app/api/cms/route.ts";
+import { POST, GET as studioGet } from "../app/api/cms/route.ts";
 import { readActivity } from "../lib/activity-workspace.ts";
 import { publishedComposition } from "../lib/page-composition.mjs";
 
@@ -38,6 +38,14 @@ test("a fresh Studio saves, publishes and renames a designed page without extens
   entry.meta.redirect_previous_slugs=true;
   await save(id);
   assert.equal((await (await fetch(url)).json()).data.slug,"new-page");
+  const auditUrl="https://studio.example.test/api/cms?resource=seo-audit";
+  assert.equal((await studioGet(new Request(auditUrl))).status,401);
+  assert.equal((await studioGet(new Request(auditUrl+"&offset=1",{headers}))).status,400);
+  const report=await studioGet(new Request(auditUrl,{headers}));
+  assert.equal(report.status,200);
+  const row=(await report.json()).data.pages.find(item=>item.id===id);
+  assert.equal(row.path,"/pages/new-page");
+  assert.ok(row.recommendations.some(item=>item.code==="missing_description"));
   const history=await readActivity(studio({}),new URLSearchParams({action:"entry.compose"}));
   assert.equal(history.status,200);
   assert.ok(history.records.some(row=>row.target_id===String(id)));

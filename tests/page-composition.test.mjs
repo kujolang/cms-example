@@ -52,3 +52,18 @@ test("public metadata respects robots, safely serializes text and excludes priva
   assert.equal(newsletterLink("https://newsletter.example/subscribe"),"https://newsletter.example/subscribe");
   assert.equal(newsletterLink("https://newsletter.example/subscribe?private=1"),"");
 });
+
+import {auditEntries} from "../lib/seo-audit.mjs";
+
+test("the embedded audit understands public Studio paths and excludes hidden entries",()=>{
+  const entry={status:"published",content_type_key:"article",slug:"a",title:"River valley guide",body:"[Visit](/pages/b)"};
+  const rows=[entry,{...entry,content_type_key:"page",slug:"b",body:"Read this"},
+    {...entry,slug:"private",status:"draft"},{...entry,slug:"excluded",meta_json:'{"seo":{"robots":"noindex,follow"}}'}];
+  const report=auditEntries(rows,"https://site.example");
+  assert.equal(report.audited,2);
+  assert.deepEqual(report.pages[0].unchecked_links,[]);
+  assert.ok(report.pages[0].recommendations.some(item=>item.code==="duplicate_title"));
+  assert.ok(!report.pages[1].recommendations.some(item=>item.code==="orphan"));
+  assert.deepEqual(report.pages[1].suggestions.map(item=>item.path),["/articles/a"]);
+  assert.ok(!auditEntries(rows,"https://site.example",{truncated:true}).pages[0].recommendations.some(item=>item.code==="orphan"));
+});

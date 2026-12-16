@@ -67,3 +67,11 @@ test("the embedded audit understands public Studio paths and excludes hidden ent
   assert.deepEqual(report.pages[1].suggestions.map(item=>item.path),["/articles/a"]);
   assert.ok(!auditEntries(rows,"https://site.example",{truncated:true}).pages[0].recommendations.some(item=>item.code==="orphan"));
 });
+
+import {designFallback} from "../lib/page-composition.mjs";
+test("block-only pages get readable fallback text without overwriting custom prose or embedding destinations",()=>{
+  const meta=JSON.stringify({blocks:{schema:"kujo.cms.blocks/v1",blocks:[
+    {type:"text",text:"Our work"},{type:"button",label:"See more",href:"https://example.test/private"}]}});
+  assert.equal(designFallback("Demo","",meta),"Our work\n\nSee more");
+  assert.equal(designFallback("Demo","Handwritten",meta),"Handwritten");
+});

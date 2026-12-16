@@ -73,11 +73,11 @@ export default async function Home() {
         <div className="article-grid">
           {articles.map((article, index) => {
             const meta = getEntryMeta(article);
-            const coverImage = typeof meta.cover_image === "string" ? meta.cover_image : "/images/clarity-context-control.webp";
+            const coverImage = typeof meta.cover_image === "string" && meta.cover_image ? meta.cover_image : "/images/clarity-context-control.webp";
             return (
             <a className="article-card" href={`/articles/${article.slug}`} key={article.id}>
               <div className="card-art">
-                <img src={coverImage} width="1672" height="941" loading="lazy" decoding="async" alt={`${article.title} cover artwork`} />
+                <img src={coverImage} width="1672" height="941" loading="lazy" decoding="async" alt={typeof meta.cover_alt === "string" ? meta.cover_alt : ""} />
                 <span aria-hidden="true">0{index + 1}</span>
               </div>
               <div className="card-meta">

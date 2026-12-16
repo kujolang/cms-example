@@ -20,7 +20,7 @@ export default function ModelDesigner() {
     try {
       const response = await fetch("/api/cms/models", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ type_key: value("key"), label: value("plural"), singular_label: value("singular"), fields }) });
-      if (response.status === 201) { window.location.assign("/cms/content/new"); return; }
+      if (response.status === 201) { window.location.assign("/cms/content/new?model=" + encodeURIComponent(value("key"))); return; }
       const failure = await response.json() as { message?: unknown };
       setMessage(typeof failure?.message === "string" ? failure.message : "Could not confirm creation.");
     } catch { setMessage("Creation unconfirmed. Check your models before retrying."); }

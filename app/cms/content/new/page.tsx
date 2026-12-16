@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default async function NewContentPage() {
+export default async function NewContentPage({searchParams}: {searchParams: Promise<{model?:string}>}) {
   const studio = await requireCmsStudioPage("/cms/content/new", "new");
-  return <CmsStudio view="new" initialStudio={studio} />;
+  return <CmsStudio view="new" initialModel={(await searchParams).model} initialStudio={studio} />;
 }

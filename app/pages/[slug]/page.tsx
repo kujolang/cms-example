@@ -34,7 +34,7 @@ export default async function EditorialPage({ params }: PageProps) {
   const meta = getEntryMeta(page);
   const design = publishedComposition(meta);
   const structured = structuredEntry(page, getEntrySeo(page));
-  const coverImage = typeof meta.cover_image === "string" ? meta.cover_image : "/images/field-notes-hero.webp";
+  const coverImage = typeof meta.cover_image === "string" && meta.cover_image ? meta.cover_image : "/images/field-notes-hero.webp";
 
   return (
     <main>
@@ -44,7 +44,7 @@ export default async function EditorialPage({ params }: PageProps) {
         <a className="back-link" href="/">← Field Notes</a>
         <h1>{page.title}</h1>
         <p className="article-deck">{page.excerpt}</p>
-        <img className="detail-image" src={coverImage} width="1672" height="941" fetchPriority="high" decoding="async" alt={`Editorial illustration for ${page.title}`} />
+        <img className="detail-image" src={coverImage} width="1672" height="941" fetchPriority="high" decoding="async" alt={typeof meta.cover_alt === "string" ? meta.cover_alt : ""} />
         {design ? <div className={`composition ${design.layout}`} dangerouslySetInnerHTML={{ __html: design.html }} /> : <MarkdownContent markdown={page.body} />}
       </article>
       <SiteFooter />

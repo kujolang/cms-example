@@ -45,7 +45,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 
   const meta = getEntryMeta(article);
   const structured = structuredEntry(article, getEntrySeo(article));
-  const coverImage = typeof meta.cover_image === "string" ? meta.cover_image : "/images/clarity-context-control.webp";
+  const coverImage = typeof meta.cover_image === "string" && meta.cover_image ? meta.cover_image : "/images/clarity-context-control.webp";
   const sharing = await getSocialSharingSettings().catch(() => ({ networks: ["x", "linkedin", "facebook", "bluesky", "reddit", "whatsapp", "email", "pinterest"], content_types: ["article"], accounts: {} }));
 
   return (
@@ -60,7 +60,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
           <span>By {article.author_id}</span>
           <time>{formatCmsDate(article.published_at)}</time>
         </div>
-        <img className="detail-image" src={coverImage} width="1672" height="941" fetchPriority="high" decoding="async" alt={`Editorial illustration for ${article.title}`} />
+        <img className="detail-image" src={coverImage} width="1672" height="941" fetchPriority="high" decoding="async" alt={typeof meta.cover_alt === "string" ? meta.cover_alt : ""} />
         <p className="article-deck">{article.excerpt}</p>
         <MarkdownContent markdown={article.body} />
         {sharing.content_types.includes("article") && <ShareLinks title={article.title} networks={sharing.networks} accounts={sharing.accounts} />}

@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import ModelDesigner from "./ModelDesigner";
+import { designFallback } from "../../lib/page-composition.mjs";
 import RevisionHistory from "./RevisionHistory";
 import ContentPreview from "./ContentPreview";
 import { patternDraft, patternFrom } from "../../lib/editor-pattern.mjs";
@@ -65,6 +66,7 @@ type FormState = {
   publishAt: string;
   unpublishAt: string;
   coverImage: string;
+  coverAlt: string;
   redirectPrevious: boolean;
   savedSeo: Record<string, unknown>;
   seoTitle: string;
@@ -89,6 +91,7 @@ const emptyForm = (contentType = "article"): FormState => ({
   publishAt: "",
   unpublishAt: "",
   coverImage: "",
+  coverAlt: "",
   redirectPrevious: false,
   savedSeo: {},
   seoTitle: "",
@@ -111,7 +114,7 @@ function parseMeta(entry: Entry) {
 function formFromEntry(entry: Entry): FormState {
   const meta = parseMeta(entry);
   const seo = typeof meta.seo === "object" && meta.seo ? meta.seo as Record<string, unknown> : {};
-  const customMeta = Object.fromEntries(Object.entries(meta).filter(([key]) => !["seo", "cover_image", "reading_time", "redirect_previous_slugs"].includes(key)));
+  const customMeta = Object.fromEntries(Object.entries(meta).filter(([key]) => !["seo", "cover_image", "cover_alt", "reading_time", "redirect_previous_slugs"].includes(key)));
   return {
     id: entry.id,
     contentType: String(entry.content_type_key ?? "article"),
@@ -125,6 +128,7 @@ function formFromEntry(entry: Entry): FormState {
     publishAt: toDateTimeLocal(entry.published_at),
     unpublishAt: toDateTimeLocal(entry.unpublish_at),
     coverImage: String(meta.cover_image ?? ""),
+    coverAlt: typeof meta.cover_alt === "string" ? meta.cover_alt : "",
     redirectPrevious: meta.redirect_previous_slugs === true,
     savedSeo: seo,
     seoTitle: String(seo.title ?? ""),
@@ -233,7 +237,7 @@ function ThemeSelect({ value, options, onChange, disabled = false, id, ariaLabel
   </div>;
 }
 
-export default function CmsStudio({ view = "dashboard", entryId, userId, initialStudio }: { view?: StudioView; entryId?: number; userId?: number; initialStudio: StudioData }) {
+export default function CmsStudio({ view = "dashboard", entryId, userId, initialStudio, initialModel }: { initialModel?: string; view?: StudioView; entryId?: number; userId?: number; initialStudio: StudioData }) {
   const router = useRouter();
   const [studio, setStudio] = useState<StudioData>(initialStudio);
   const [form, setForm] = useState<FormState>(() => {
@@ -241,7 +245,7 @@ export default function CmsStudio({ view = "dashboard", entryId, userId, initial
       const selected = initialStudio.entries.find((entry) => entry.id === entryId);
       if (selected) return formFromEntry(selected);
     }
-    return { ...emptyForm(initialStudio.contentTypes[0]?.type_key ?? "article"), author: initialStudio.currentUser.id };
+    return { ...emptyForm(initialStudio.contentTypes.find(item => item.type_key === initialModel)?.type_key ?? initialStudio.contentTypes[0]?.type_key ?? "article"), author: initialStudio.currentUser.id };
   });
   const [search, setSearch] = useState("");
   const [editorMode, setEditorMode] = useState<"write" | "preview">("write");
@@ -332,6 +336,7 @@ export default function CmsStudio({ view = "dashboard", entryId, userId, initial
       ...customMeta,
       ...(form.redirectPrevious && { redirect_previous_slugs: true }),
       cover_image: form.coverImage,
+      cover_alt: form.coverAlt.trim(),
       reading_time: form.readingTime,
       seo: {
         ...form.savedSeo,
@@ -382,7 +387,7 @@ export default function CmsStudio({ view = "dashboard", entryId, userId, initial
       const webp = await convertToWebP(file);
       const data = new FormData();
       data.append("file", webp);
-      data.append("alt_text", form.title ? `Social image for ${form.title}` : "CMS social image");
+      data.append("alt_text", form.coverAlt.trim());
       const uploaded = await request<{ path: string }>({ method: "POST", body: data });
       update("coverImage", uploaded.path);
       update("ogImage", uploaded.path);
@@ -511,9 +516,13 @@ export default function CmsStudio({ view = "dashboard", entryId, userId, initial
     <ModelFields model={studio?.contentTypes.find(model => model.type_key === form.contentType)} metadata={form.customMeta}
       media={studio?.media ?? []} onChange={value => update("customMeta",value)} />
     <details className="wide"><summary>Advanced metadata</summary><label className="wide"><span>Custom metadata JSON</span><textarea className="metadata-editor" value={form.customMeta} onChange={(event) => update("customMeta", event.target.value)} spellCheck="false" /></label></details>
+    <label className="wide"><span>Cover image description</span>
+      <input maxLength={500} value={form.coverAlt} onChange={event => update("coverAlt", event.target.value)} placeholder="Leave blank for a decorative image" />
+      <small>Describe the image before uploading it to save this text in the library. Later edits apply to this entry.</small>
+    </label>
     <label className="upload-label wide"><span><IconUpload size={16} /> Social sharing image</span><input className="file-input" type="file" accept="image/*" disabled={uploading} onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadImage(file); }} /></label>
-    {form.ogImage && <div className="social-preview wide"><img src={form.ogImage} alt="Current social sharing preview" /><button type="button" aria-label="Remove social image" onClick={() => { update("ogImage", ""); update("coverImage", ""); }}><IconTrash size={15} /></button></div>}
-    {studio && studio.media.length > 0 && <div className="select-field wide"><span><IconPhoto size={16} /> Choose from media</span><ThemeSelect ariaLabel="Choose from media" value={form.ogImage} onChange={(value) => { update("ogImage", value); update("coverImage", value); }} options={[{ value: "", label: "Choose an image" }, ...studio.media.map((item) => ({ value: item.storage_path, label: item.filename }))]} /></div>}
+    {form.ogImage && <div className="social-preview wide"><img src={form.ogImage} alt={form.coverAlt} /><button type="button" aria-label="Remove social image" onClick={() => { update("ogImage", ""); update("coverImage", ""); update("coverAlt", ""); }}><IconTrash size={15} /></button></div>}
+    {studio && studio.media.length > 0 && <div className="select-field wide"><span><IconPhoto size={16} /> Choose from media</span><ThemeSelect ariaLabel="Choose from media" value={form.ogImage} onChange={(value) => { update("ogImage", value); update("coverImage", value); update("coverAlt", studio.media.find(item => item.storage_path === value)?.alt_text ?? ""); }} options={[{ value: "", label: "Choose an image" }, ...studio.media.map((item) => ({ value: item.storage_path, label: item.filename }))]} /></div>}
   </div></section>;
 
   const editor = <div className="editor-layout">
@@ -535,7 +544,7 @@ export default function CmsStudio({ view = "dashboard", entryId, userId, initial
           termIds:form.termIds, status:form.status, publishAt:form.publishAt, unpublishAt:form.unpublishAt, redirectPrevious:form.redirectPrevious});
         setNotice("Revision loaded into the editor. Review it before saving.");
       }} />}
-      {form.contentType === "page" && <CompositionDialog title={form.title} metadata={form.customMeta} onApply={value => update("customMeta", value)} />}
+      {form.contentType === "page" && <CompositionDialog title={form.title} metadata={form.customMeta} onApply={value => setForm(current => ({...current, customMeta:value, body:designFallback(current.title,current.body,value)}))} />}
       <details className="composition-pattern">
         <summary>Reusable templates</summary>
         <p>Download the title, excerpt, body and page design. Review the file before sharing. Import into a new draft to reuse it.</p>
@@ -567,7 +576,7 @@ export default function CmsStudio({ view = "dashboard", entryId, userId, initial
       </details>
       <div className="studio-editor-tabs">
         <div><button className={editorMode === "write" ? "active" : ""} type="button" onClick={() => setEditorMode("write")}>Write</button><button className={editorMode === "preview" ? "active" : ""} type="button" onClick={() => setEditorMode("preview")}>Preview</button></div>
-        <span>Markdown</span>
+        <span>{form.contentType === "page" ? "Markdown fallback" : "Markdown"}</span>
       </div>
       {editorMode === "write" ? <>
         <div className="markdown-toolbar" aria-label="Markdown formatting">

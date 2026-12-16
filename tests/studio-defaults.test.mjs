@@ -43,3 +43,17 @@ test("a fresh Studio saves, publishes and renames a designed page without extens
   assert.ok(history.records.some(row=>row.target_id===String(id)));
   assert.deepEqual((await request("/v1/plugins")).items.map(item=>[item.plugin_key,item.status]),[["analytics","inactive"]]);
 });
+
+test("public search reaches older entries and excludes drafts and metadata", async t => {
+  const {GET}=await import("../app/api/search/route.ts");
+  const {fixtureCms}=await import(pathToFileURL(join(process.env.CMS_REPO,"ecosystem/blueprints/fixture.mjs")));
+  const {request,env}=await fixtureCms(t);
+  Object.assign(process.env,env);
+  for(let i=0;i<52;i++) await request("/v1/entries",{payload:{content_type_key:"page",title:"Page "+i,slug:"sample-"+i,
+    status:i===1?"draft":"published",body:i<2?"archival term":"other body",meta:{private:"never-return"}}});
+  const result=await GET(new Request("https://studio.example.test/api/search?q=archival%20term"));
+  assert.equal(result.status,200);
+  const {results}=await result.json();
+  assert.deepEqual(results.map(row=>row.href),["/pages/sample-0"]);
+  assert.doesNotMatch(JSON.stringify(results),/never-return|archival term/);
+});
